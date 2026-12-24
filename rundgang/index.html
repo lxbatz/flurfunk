@@ -138,10 +138,10 @@ body.touch #wordBtn { display: block; }
 body.touch .words { display: none; }
 #wheel { position: absolute; inset: 0; z-index: 20; background: radial-gradient(ellipse at center, rgba(21,24,27,.5) 0%, rgba(21,24,27,.82) 75%); pointer-events: none; opacity: 0; transition: opacity .12s; }
 #wheel.on { opacity: 1; }
-.wchip { position: absolute; left: 50%; top: 50%; font-family: var(--font-display); font-weight: 500; font-size: 16px; white-space: nowrap; color: var(--paper-ink); background: var(--paper); border: 2px solid transparent; border-radius: 999px; padding: 7px 14px; box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: transform .08s, background .08s; }
+.wchip { position: absolute; left: 50%; top: calc(50% + var(--wy, 0px)); font-family: var(--font-display); font-weight: 500; font-size: 16px; white-space: nowrap; color: var(--paper-ink); background: var(--paper); border: 2px solid transparent; border-radius: 999px; padding: 7px 14px; box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: transform .08s, background .08s; }
 .wchip.cur { border-color: var(--accent); }
 .wchip.on { background: var(--accent); color: #fff; border-color: #fff; z-index: 2; }
-#wheelMid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); max-width: 44%; }
+#wheelMid { position: absolute; left: 50%; top: calc(50% + var(--wy, 0px)); transform: translate(-50%, -50%); text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); max-width: 44%; }
 #wheelMid small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 13px; color: #dcd9d2; }
 #wheelKnob { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; opacity: .9; }
 #stats { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 40; font: 12px/1.3 ui-monospace, Menlo, Consolas, monospace; color: #d7f5d0; background: rgba(0,0,0,.72); border-radius: 6px; padding: 3px 8px; white-space: nowrap; pointer-events: none; }
@@ -5612,23 +5612,41 @@ canvasEl.addEventListener('mousedown', () => { drag.down = true; });
 canvasEl.addEventListener('wheel', e => { if (S.mode !== 'play') return; e.preventDefault(); selectWord(S.sel + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
 
 /* ---------- Wortrad: alle Wörter im Kreis, die Richtung der Bewegung wählt aus ----------
-   Touch: WORT gedrückt halten und in Richtung eines Wortes ziehen, loslassen wählt. Computer: Tab oder rechte Maustaste halten.
+   Touch: WORT gedrückt halten und den Finger auf ein Wort ziehen, loslassen wählt. Computer: Tab oder rechte Maustaste halten.
    Solange das Rad offen ist, läuft das Spiel in Zeitlupe. */
 const wheelEl = $('wheel'), wheelMid = $('wheelMid'), wheelKnob = $('wheelKnob'), wordBtn = $('wordBtn');
 const wheel = { open: false, src: '', sel: -1, vx: 0, vy: 0, pos: [], moved: 0, kr: 60 };
 const wchips = WORDS.map(w => { const c = document.createElement('div'); c.className = 'wchip'; c.textContent = w; wheelEl.insertBefore(c, wheelMid); return c; });
+// Wörter so auf der Bahn verteilen, dass sie sich nicht überdecken: seitlich (übereinander) passen mehr als oben und unten (nebeneinander).
+// e = 2: Ellipse, größer: eckiger, dann passt auf kleinem Raum mehr
+function wheelRing(rx, ry, cw, ch, e, N) {
+  const X = new Float32Array(N + 1), Y = new Float32Array(N + 1), cost = new Float32Array(N + 1), q = 2 / e, n = wchips.length, out = [];
+  for (let k = 0; k <= N; k++) {
+    const a = -Math.PI / 2 + k / N * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); X[k] = rx * Math.sign(c) * Math.pow(Math.abs(c), q); Y[k] = ry * Math.sign(s) * Math.pow(Math.abs(s), q);
+    if (k) { const tx = Math.abs(X[k] - X[k - 1]), ty = Math.abs(Y[k] - Y[k - 1]); cost[k] = cost[k - 1] + (tx * tx + ty * ty) / (tx * cw + ty * ch || 1); }
+  }
+  for (let i = 0, k = 0; i < n; i++) { const target = i / n * cost[N]; while (k < N && cost[k + 1] < target) k++; const l = Math.hypot(X[k], Y[k]); out.push([X[k] / l, Y[k] / l, X[k], Y[k]]); }
+  return out;
+}
+let wheelFit = null;
 function layoutWheel() {
   const Wd = window.innerWidth, Hd = window.innerHeight, small = Wd <= 640 || Hd <= 480;
   const cw = small ? 104 : 128, ch = small ? 42 : 50;   // Platzbedarf eines Wortes
-  const rx = Math.max(96, Math.min(Wd / 2 - cw / 2 - 4, 340)), ry = Math.max(84, Math.min(Hd / 2 - ch / 2 - 4, 240));
-  // Auf der Ellipse so verteilen, dass sich die Wörter nicht überdecken: seitlich (übereinander) passen mehr als oben und unten (nebeneinander)
-  const N = 720, cost = new Float32Array(N + 1), a0 = -Math.PI / 2;
-  for (let k = 1; k <= N; k++) { const a = a0 + (k - 0.5) / N * 2 * Math.PI, tx = -rx * Math.sin(a), ty = ry * Math.cos(a); cost[k] = cost[k - 1] + (tx * tx + ty * ty) / (Math.abs(tx) * cw + Math.abs(ty) * ch); }
-  wheel.pos = wchips.map((c, i) => {
-    const target = i / wchips.length * cost[N]; let k = 0; while (k < N && cost[k + 1] < target) k++;
-    const a = a0 + k / N * 2 * Math.PI, x = rx * Math.cos(a), y = ry * Math.sin(a), l = Math.hypot(x, y);
-    return [x / l, y / l, x, y];
-  });
+  let rx = Math.max(96, Math.min(Wd / 2 - cw / 2 - 4, 340)), ry = Math.max(84, Math.min(Hd / 2 - ch / 2 - 4, 240));
+  wheel.box = wchips.map(c => [c.offsetWidth / 2, c.offsetHeight / 2]); wheel.cy = 0; wheel.pos = null;
+  if (wheel.src === 'touch') {   // Finger: kleinste Anordnung suchen, bei der sich nach den echten Wortbreiten nichts überdeckt, und dicht über den WORT-Knopf setzen
+    const key = Wd + 'x' + Hd + 'x' + wheel.box[0][0];
+    if (!wheelFit || wheelFit.key !== key) {
+      const B = wheel.box, free = p => { for (let i = 0; i < p.length; i++) { if (Math.abs(p[i][2]) - B[i][0] < 74 && Math.abs(p[i][3]) - B[i][1] < 34) return false; for (let k = i + 1; k < p.length; k++) if (Math.abs(p[i][2] - p[k][2]) < B[i][0] + B[k][0] + 6 && Math.abs(p[i][3] - p[k][3]) < B[i][1] + B[k][1] + 5) return false; } return true; };
+      let best = null;
+      for (let b = Math.min(84, ry); b <= ry; b += 6) for (let a = 96; a <= rx; a += 6) { const v = a + b * 1.25; if (best && v >= best.v) break; for (const e of [2, 2.6, 3.4]) for (const w of [62, 78, 94]) { if (best && v >= best.v) break; const p = wheelRing(a, b, w, ch, e, 120); if (free(p)) best = { v, a, b, p }; } }
+      wheelFit = { key, best };
+    }
+    if (wheelFit.best) { rx = wheelFit.best.a; ry = wheelFit.best.b; wheel.pos = wheelFit.best.p; }
+    wheel.cy = Math.max(0, wordBtn.getBoundingClientRect().top - 14 - ch / 2 - ry - Hd / 2);
+  }
+  wheelEl.style.setProperty('--wy', wheel.cy.toFixed(1) + 'px');
+  if (!wheel.pos) wheel.pos = wheelRing(rx, ry, cw, ch, 2, 720);
   wheel.kr = Math.min(rx, ry) * 0.52;
 }
 function drawWheel() {
@@ -5638,15 +5656,18 @@ function drawWheel() {
   });
   wheelMid.innerHTML = '';
   const b = document.createElement('div'); b.textContent = WORDS[wheel.sel >= 0 ? wheel.sel : S.sel]; wheelMid.appendChild(b);
-  const s = document.createElement('small'); s.textContent = wheel.sel >= 0 ? 'Loslassen wählt aus' : (wheel.src === 'touch' ? 'In Richtung eines Wortes ziehen' : 'Maus in Richtung eines Wortes bewegen'); wheelMid.appendChild(s);
+  const s = document.createElement('small'); s.textContent = wheel.sel >= 0 ? 'Loslassen wählt aus' : (wheel.src === 'touch' ? 'Finger auf ein Wort ziehen' : 'Maus in Richtung eines Wortes bewegen'); wheelMid.appendChild(s);
   const l = Math.hypot(wheel.vx, wheel.vy);
-  wheelKnob.style.display = wheel.sel >= 0 ? 'block' : 'none';
+  wheelKnob.style.display = wheel.sel >= 0 && wheel.src !== 'touch' ? 'block' : 'none';
   if (l > 0) wheelKnob.style.transform = 'translate(' + (wheel.vx / l * wheel.kr).toFixed(1) + 'px,' + (wheel.vy / l * wheel.kr).toFixed(1) + 'px)';
 }
-function wheelMove(vx, vy) {
+function wheelMove(vx, vy, fx, fy) {   // fx, fy: Finger auf dem Bildschirm (nur Touch)
   wheel.vx = vx; wheel.vy = vy; const l = Math.hypot(vx, vy); wheel.moved = Math.max(wheel.moved, l);
   let sel = -1;
-  if (l > 22) { let best = -2; wheel.pos.forEach((p, i) => { const q = (p[0] * vx + p[1] * vy) / l; if (q > best) { best = q; sel = i; } }); }
+  if (l > 22 && fx !== undefined) {   // Finger: das Wort unter dem Finger, sonst das nächste. Weit weg von allen Wörtern (Radmitte) gilt keins.
+    const x = fx - window.innerWidth / 2, y = fy - window.innerHeight / 2 - wheel.cy; let best = 70;
+    wheel.pos.forEach((p, i) => { const b = wheel.box[i], ax = Math.abs(x - p[2]), ay = Math.abs(y - p[3]), d = Math.hypot(Math.max(0, ax - b[0]), Math.max(0, ay - b[1])) + Math.hypot(ax, ay) * 0.01; if (d < best) { best = d; sel = i; } });
+  } else if (l > 22) { let best = -2; wheel.pos.forEach((p, i) => { const q = (p[0] * vx + p[1] * vy) / l; if (q > best) { best = q; sel = i; } }); }
   if (sel !== wheel.sel) { wheel.sel = sel; if (sel >= 0) beep(880, 0.03, 'sine', 0.02); }
   drawWheel();
 }
@@ -5688,7 +5709,7 @@ document.addEventListener('touchstart', e => {
 document.addEventListener('touchmove', e => {
   let mine = false;
   for (const t of e.changedTouches) {
-    if (t.identifier === wheelTouch) { wheelMove(t.clientX - wox, t.clientY - woy); mine = true; }
+    if (t.identifier === wheelTouch) { wheelMove(t.clientX - wox, t.clientY - woy, t.clientX, t.clientY); mine = true; }
     else if (t.identifier === joyTouch) { setJoy(t.clientX, t.clientY); mine = true; }
     else if (t.identifier === lookTouch) { lookMove(t.clientX, t.clientY); mine = true; }
   }
