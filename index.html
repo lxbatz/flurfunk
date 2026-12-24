@@ -215,6 +215,7 @@ body.rg .hud.top-left .stat:not(.clock), body.rg #cross, body.rg #miss, body.rg 
   .brand { justify-self: center; margin: 1vh 0 0; } .brand .logo { width: clamp(84px, 14vh, 200px); } #ovStart h1 { font-size: clamp(40px, 13vw, 96px); } #brandSub { font-size: clamp(11px, 3.1vw, 19px); }
   .panel { align-self: end; max-width: 460px; max-height: min(100%, 62vh); }
 }
+@media (max-width: 640px) and (max-aspect-ratio: 1/1) { #bossTag { top: calc(max(12px, env(safe-area-inset-top, 0px)) + 154px); font-size: 15px; } }   /* Handy hochkant: unter Punkten, Pausetaste und Karte */
 @media (prefers-reduced-motion: reduce) { #toast, #ach, #wheel, .wchip { transition: none; } .stat.final, #cross.pop { animation: none; } }
 </style>
 </head><body>
@@ -3618,6 +3619,9 @@ function stairs() {
     box('concrete', pd[1], y - 0.3, 11.5, pd[2], y, 14.3); floorQ('stone', pd[1], 11.5, pd[2], 14.3, y);
     box('concrete', pd[2] - 0.35, 0, 13.9, pd[2] - 0.05, y - 0.3, 14.25); addCol(0, pd[2] - 0.35, 13.9, pd[2] - 0.05, 14.25, y);
   });
+  // Spalt zwischen Treppenende und Wand des Materialraums schließen (Erdgeschoss, gegenüber 0.02). Platten unter 0,3 m²: Lichtkarte bleibt gültig, das Licht kommt aus dem Volumen
+  for (let i = 0; i < 6; i++) box('plaster', FLT[0].x1, FH * i / 6, 11.495, 31.4, FH * (i + 1) / 6, 11.7);
+  addCol(0, FLT[0].x1, 11.495, 31.4, 11.7, FH);
   // Pfeiler vor dem Aulaeingang (tragen den Flur der 3. Etage)
   [15.3, 19.75, 23.55, 26.6].forEach(a => { rbox('plaster', a - 0.45, 0, 28.3, a + 0.45, 3 * FH - 0.45, 30.1); rcol(0, a - 0.45, 28.3, a + 0.45, 30.1, 3 * FH); });
   // Licht-Akzente (gezeichnet in GLOW2): Flächen mit additivem Licht, kind 0 = Lichtkegel an der Säule, 1 = Lichtfleck auf Boden/Stufe, 2 = Schein an der Wand
