@@ -223,7 +223,9 @@ body.rg .hud.top-left .stat:not(.clock), body.rg #cross, body.rg #miss, body.rg 
 #lab .lb:hover { border-color: var(--oak); } #lab .lb[aria-pressed="true"], #lab .lb.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } #lab .lb:disabled { opacity: .45; cursor: default; }
 #lab header .lb { min-width: 38px; min-height: 36px; padding: 0 9px; font-size: 14px; } #lab button:focus-visible, #lab input:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 #labWerte { margin: 0; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #d7f5d0; } #labVor { touch-action: none; }
-#labInhalt { display: grid; gap: 8px; } #labInhalt h3 { margin: 6px 0 0; font-family: var(--font-display); font-weight: 500; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--oak); }
+#labInhalt { display: grid; gap: 8px; }
+#lab .lgr { margin-top: 4px; padding: 8px 10px; min-height: 38px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--oak); font-family: var(--font-display); font-weight: 700; font-size: 15px; text-align: left; cursor: pointer; } #lab .lgr::after { content: "▸"; float: right; } #lab .lgr[aria-expanded="true"]::after { content: "▾"; } #lab .lk1 { margin-top: 8px; }
+#lab .lh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(201,154,91,.18); font-size: 13px; line-height: 1.35; } #lab .lh span { flex: 1; } #lab .lh .lb { flex: none; }
 #lab .lr { display: grid; gap: 4px; } #lab .lt { font-size: 13px; color: var(--muted); } #lab .lg { display: flex; flex-wrap: wrap; gap: 5px; } #lab .lr.eng { padding-top: 6px; }
 #lab .lk { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: rgba(243,241,236,.05); } #lab .lk.an { border-color: var(--accent); background: rgba(228,64,47,.12); } #lab .lk.weg { opacity: .55; }
 #lab .lk p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; color: #c9c6bf; }
@@ -5537,7 +5539,7 @@ function flags() {
   const es = (g, w, h) => { g.fillStyle = '#c60b1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffc400'; g.fillRect(0, h / 4, w, h / 2); };
   const it = (g, w, h) => { g.fillStyle = '#009246'; g.fillRect(0, 0, w / 3, h); g.fillStyle = '#fff'; g.fillRect(w / 3, 0, w / 3, h); g.fillStyle = '#ce2b37'; g.fillRect(2 * w / 3, 0, w / 3, h); };
   [[21.65, eu]].forEach(p => {   // mittig zwischen den beiden inneren Pfeilern   // nur die EU-Flagge (Sprachenangebot ändert sich gerade)
-    const m = mk(96, 64, p[1]); m.position.set(rx(28.2), 2 * FH + 0.55, rz(p[0])); m.rotation.y = Math.PI / 2; scene_add(m);
+    const m = mk(96, 64, p[1]); m.position.set(rx(28.2), 2 * FH + 0.55, rz(p[0])); m.rotation.y = Math.PI / 2; scene_add(m); L.euFahne = m;
   });
 }
 function scene_add(m) { F.scene.add(m); }
@@ -5772,9 +5774,9 @@ const vSun = new THREE.Vector3(), vMoon = new THREE.Vector3(), vL = new THREE.Ve
 function setShadows(q) {
   SH.q = q;
   const on = q !== 'aus';
-  const size = q === 'hoch' ? 2048 : 1024, ext = q === 'hoch' ? 42 : 32;
+  const size = SH.kachel || (q === 'hoch' ? 2048 : 1024), ext = SH.weit || (q === 'hoch' ? 42 : 32);   // SH.typ, kachel, weit: Grafik-Labor, sonst 0
   // Hoch: weich gefiltert (36 Abfragen der Schattenkarte je Bildpunkt). Niedrig: einfacher Filter (17 Abfragen), das spart auf schwachen Geräten spürbar Füllarbeit.
-  const type = q === 'hoch' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap, typeChanged = renderer.shadowMap.type !== type;
+  const type = SH.typ || (q === 'hoch' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap), typeChanged = renderer.shadowMap.type !== type;
   renderer.shadowMap.type = type;
   if (on && (size !== SH.size || !sun.shadow.map)) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -5869,7 +5871,7 @@ function setDayMode(m) {
   if (m !== 'cycle') DAY.target = DAY.presets[m];
 }
 applyDay();
-F.light = { DAY, SH, stepDay, setDayMode, setShadows, shadowsFor, sun, hemi, skyU, HEMIK, applyDay };
+F.light = { DAY, SH, stepDay, setDayMode, setShadows, shadowsFor, sun, hemi, skyU, HEMIK, applyDay, sky, clouds };
 
 /* ---------- Kollision ---------- */
 const CELL = 4, grid = L.cols.map(() => new Map());
@@ -7084,6 +7086,7 @@ function onHit(t, b) {
     if (S.score >= 400) unlock('legend');
   }
   const text = same ? 'Das Wort hatten wir doch gerade schon. ' + EXPLAIN[b.word].split('. ')[0] + '.' : (fav ? 'Mein Lieblingswort! ' : '') + EXPLAIN[b.word];
+  FXLAB.treffer(t.x, t.y + 1.5, t.z, t.y, w);
   t.hit(text); bossHears(t); TT.setMood(t, 'staunt', 0.55, same ? 'streng' : fav ? 'froh' : ['amuesiert', 'ratlos', 'streng'][t.style], t.react);
   const cy = t.y + 1.1;
   spawn(t.x, cy + 0.4, t.z, wordHue(b.word), 18, 1.2); spawn(t.x, cy + 0.4, t.z, new THREE.Color(0xffd24a), 8, 0.9);
@@ -7660,7 +7663,7 @@ const XMAS = (() => {
     tm += dt; lu.uT.value = tm % 2000; lu.uN.value = n; lu.uK.value = clamp(talk > 6 ? 1 : lu.uK.value - dt, 0, 1); lu.uScale.value = (LABO.h || renderer.domElement.height) / 2 / Math.tan(camera.fov * Math.PI / 360);
     warm.material.opacity = 0.13 + 0.12 * n; halo.material.opacity = 0.45 + 0.1 * Math.sin(tm * 1.7) + 0.1 * n;
     if (shake > 0) { shake = Math.max(0, shake - dt * 0.7); grp.rotation.z = Math.sin(tm * 13) * 0.018 * shake * shake; grp.rotation.x = Math.cos(tm * 11) * 0.012 * shake * shake; }
-    const ev = FX.on && FX.cubes ? FX.cubes[FX.cur].texture : null; if (mGloss.envMap !== ev) { const flip = !mGloss.envMap !== !ev; mGloss.envMap = ev; if (flip) mGloss.needsUpdate = true; }
+    const ev = FX.on && FX.cubes ? FX.cubes[FX.cur].texture : null; if (mGloss.envMap !== ev) { const flip = !mGloss.envMap !== !ev; mGloss.envMap = ev; FX.gloss = mGloss; if (flip) mGloss.needsUpdate = true; }
     if (talk > 0) { talk -= dt; const D = Math.max(1, Math.hypot(d, c.y - 2)), w = clamp(D * 0.62, 1.7, 7.5) * (camera.aspect < 1 ? 0.62 : 1), k = clamp((11 - talk) * 5, 0, 1) * clamp(talk * 4, 0, 1), f = clamp((d - 2) / 5, 0, 1), dir = d > 0.01 ? 0.9 * (1 - f) / d : 0;
       bub.scale.set(w * k + 0.01, w * 0.5 * k + 0.01, 1); bub.position.set(X + (c.x - X) * dir, 2.15 + 0.95 * f + w * 0.22, Z + (c.z - Z) * dir); if (talk <= 0) bub.visible = false; }
   }
@@ -8418,33 +8421,37 @@ const WX = (() => {
   }
   function apply() { U.uSnow.value = ST.snow; U.uWet.value = ST.wet; U.uRain.value = ST.rain; U.uFogD.value = ST.fog; }
   /* Flocken: zwei Kästen um die Kamera (nah dicht, fern weit). Tropfen: gestreckte Flächen. Alles rechnet die Grafikkarte, die Höhenkarte blendet Überdachtes aus. */
-  const few = touchy ? 0.5 : 1, r = F.rng32(1222), common = 'uniform sampler2D tWH; uniform vec4 uWR; uniform vec3 uC, uBox; uniform float uT, uA, uScale;\n' +
+  const wind = { uWD: { value: new THREE.Vector2() }, uWV: { value: new THREE.Vector2() } };   // Zusatzwind aus dem Grafik-Labor, sonst 0
+  const few = touchy ? 0.5 : 1, r0 = F.rng32(1222), common = 'uniform sampler2D tWH; uniform vec4 uWR; uniform vec3 uC, uBox; uniform vec2 uWD, uWV; uniform float uT, uA, uScale;\n' +
     'float wxH(vec2 p){ vec2 q = (p - uWR.xy) * uWR.zw; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return -0.06; vec4 t = texture2D(tWH, q); return (t.r * 65280.0 + t.g * 255.0) / 65535.0 * 24.0 - 1.0; }\n' +
     'vec3 wrapBox(vec3 p){ return mod(p - uC + 0.5 * uBox, uBox) - 0.5 * uBox + uC; }\n';
-  const uni = (box, o) => Object.assign({ tWH: U.tWH, uWR: U.uWR, uC: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(box[0], box[1], box[2]) }, uT: U.uWT, uA: { value: 0 }, uScale: { value: 500 }, uCol: { value: new THREE.Color(1, 1, 1) } }, o || {});
-  function flakes(n, box, size, minPx) {
+  const uni = (box, o) => Object.assign({ uWD: wind.uWD, uWV: wind.uWV, tWH: U.tWH, uWR: U.uWR, uC: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(box[0], box[1], box[2]) }, uT: U.uWT, uA: { value: 0 }, uScale: { value: 500 }, uCol: { value: new THREE.Color(1, 1, 1) } }, o || {});
+  function flakes(n, box, size, minPx, saat) {
+    const r = saat ? F.rng32(saat) : r0;
     const s = new Float32Array(n * 3), w = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) s[i * 3 + j] = r(); w[i * 2] = r(); w[i * 2 + 1] = i / n; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 2));
     const u = uni(box, { uSize: { value: size }, uMin: { value: minPx } });
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: common + `attribute vec2 aW; uniform float uSize, uMin; varying float vA;
-void main(){ float k = aW.x; vec3 p = position * uBox; p.y -= uT * (0.8 + 0.7 * k); p.x += uT * 0.35 + 0.35 * sin(uT * (0.6 + k) + k * 40.0); p.z += uT * 0.12 + 0.35 * cos(uT * (0.5 + k * 0.8) + k * 57.0);
+void main(){ float k = aW.x; vec3 p = position * uBox; p.y -= uT * (0.8 + 0.7 * k); p.x += uT * 0.35 + 0.35 * sin(uT * (0.6 + k) + k * 40.0); p.z += uT * 0.12 + 0.35 * cos(uT * (0.5 + k * 0.8) + k * 57.0); p.xz += uWD * (0.7 + 0.6 * k);
   p = wrapBox(p); vec4 mv = viewMatrix * vec4(p, 1.0); float d = max(-mv.z, 0.05), px = uScale * uSize * (0.6 + 0.8 * fract(k * 17.0)) / d;
   vec3 e = abs(p - uC) / (0.5 * uBox); vA = (1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)))) * smoothstep(0.35, 1.1, d) * min(1.0, px / uMin);
   gl_PointSize = clamp(px, uMin, 60.0); gl_Position = projectionMatrix * mv; if (aW.y > uA || p.y < wxH(p.xz) + 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: 'uniform vec3 uCol; varying float vA; void main(){ float l = length(gl_PointCoord - 0.5), a = smoothstep(0.5, 0.12, l) * vA * 0.92; if (a < 0.02) discard; gl_FragColor = vec4(uCol, a); }' }));
     m.frustumCulled = false; m.userData.noShadow = true; m.renderOrder = 4; m.visible = false; scene.add(m); return m;
   }
-  function drops(n, box) {
+  function drops(n, box, saat) {
+    const r = saat ? F.rng32(saat) : r0;
     const s = [], c = [], ix = []; for (let i = 0; i < n; i++) { const a = r(), b = r(), d = r(), w = i / n; for (let j = 0; j < 4; j++) { s.push(a, b, d); c.push(j & 1 ? 1 : -1, j >> 1, w); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: uni(box), transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: common + `attribute vec3 aC; varying float vA, vY;
-void main(){ vec3 p = position * uBox, v = vec3(0.7, -9.5, 0.25); p += v * uT * (0.9 + 0.2 * position.x); p = wrapBox(p); float gy = wxH(p.xz); vec3 q = p - v * 0.045 * aC.y; vec3 side = normalize(cross(v, p - uC)); float d = distance(p, uC);
+void main(){ vec3 p = position * uBox, v = vec3(0.7, -9.5, 0.25); p += v * uT * (0.9 + 0.2 * position.x); v.xz += uWV; p.xz += uWD; p = wrapBox(p); float gy = wxH(p.xz); vec3 q = p - v * 0.045 * aC.y; vec3 side = normalize(cross(v, p - uC)); float d = distance(p, uC);
   q += side * aC.x * max(0.0035, d * 0.0009); vec3 e = abs(p - uC) / (0.5 * uBox); vA = (1.0 - smoothstep(0.7, 1.0, max(e.x, max(e.y, e.z)))) * smoothstep(0.4, 1.5, d); vY = aC.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); if (aC.z > uA || p.y < gy) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: 'uniform vec3 uCol; varying float vA, vY; void main(){ gl_FragColor = vec4(uCol, vA * 0.38 * (1.0 - 0.7 * vY)); }' }));
     m.frustumCulled = false; m.userData.noShadow = true; m.renderOrder = 4; m.visible = false; scene.add(m); return m;
   }
   function splashes(n, R0) {   // Aufschläge am Boden, auf Bänken und Kübeln
+    const r = r0;
     const s = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) s[i] = r(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s, 3));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: uni([R0 * 2, 1, R0 * 2]), transparent: true, depthWrite: false, vertexShader: common + `varying float vT, vA;
 float h1(float x){ return fract(sin(x * 91.7) * 4375.85); }
@@ -8500,7 +8507,7 @@ void main(){ float k = uT * 2.4 + position.z * 9.0, n = floor(k); vT = fract(k);
     }
     sT -= dt; if (sT <= 0) { sT = 0.25; sound(); }
   }
-  return { ST, N, set, update, H, onSnow, meshes: all, foot };
+  return { ST, N, set, update, H, onSnow, meshes: all, foot, wind, flakes, drops };
 })();
 const optEls = Array.prototype.slice.call(document.querySelectorAll('[data-opts]'));
 function seg(label, items, cur, fn) {
@@ -8575,7 +8582,7 @@ function captureEnv() {
   FX.cam.renderTarget = FX.cubes[next]; FX.cam.update(renderer, scene);
   renderer.shadowMap.needsUpdate = su;
   hidden.forEach(o => { o.visible = true; });
-  FX.cur = next; FLOORM.forEach(m => { m.envMap = FX.cubes[next].texture; });
+  FX.cur = next; FLOORM.forEach(m => { m.envMap = FX.cubes[next].texture; }); if (FX.gloss && FX.gloss.envMap) FX.gloss.envMap = FX.cubes[next].texture;   // sofort mitziehen, sonst liest die nächste Aufnahme aus ihrem eigenen Würfel
   FX.capHour = LI.DAY.hour; FX.capMode = LI.DAY.mode;
 }
 function setFX(on) {
@@ -8630,12 +8637,13 @@ const FXLAB = (() => {
   function schalte(id, soll) {
     const e = by[id]; if (!e || e.on === soll || (soll && (verfuegbar(e) || e.fehler))) return;
     e.on = soll; try { if (soll) { if (e.an) e.an(); } else if (e.aus) e.aus(); } catch (x) { stoerung(e, x); }
-    pruefen = 3; key = ''; messNeu(); if (!aktiv()) freigeben();
+    pruefen = 3; key = ''; messNeu(); if (!nachbild()) freigeben();
   }
-  function setze(id, k, v) { const e = by[id]; if (!e || !(k in e.wert)) return; const p = e.params[k]; e.wert[k] = Array.isArray(p) ? clamp(+v, p[0], p[1]) : (p.wahl.some(q => q[0] === v) ? v : p.start); if (!Array.isArray(p)) { key = ''; pruefen = 3; } }
-  const aktiv = () => E.some(e => e.on);
-  const zeichnet = () => { const z = !vorher && aktiv(); if (!z && FX.grade) FX.grade.uniforms.uCon.value = BLACK; LABO.h = z && an('pixel') ? innen(renderer.getDrawingBufferSize(OUT))[1] : 0; return z; };
-  function stoerung(e, x) { e.fehler = 'läuft auf diesem Gerät nicht'; console.warn('Grafik-Labor: ' + e.name + ' abgeschaltet', x && x.message || x); e.on = false; try { if (e.aus) e.aus(); } catch (y) { /* egal */ } key = ''; if (!aktiv()) freigeben(); LAB.zeichne(); }
+  function setze(id, k, v) { const e = by[id]; if (!e || !(k in e.wert)) return; const p = e.params[k]; e.wert[k] = Array.isArray(p) ? clamp(+v, p[0], p[1]) : (p.wahl.some(q => q[0] === v) ? v : p.start); if (!Array.isArray(p)) { key = ''; pruefen = 3; } if (e.on && e.setze && !vorher) try { e.setze(k); } catch (x) { stoerung(e, x); } }
+  const aktiv = () => E.some(e => e.on), nachbild = () => E.some(e => e.on && !e.szene);   // nachbild: braucht die Bildkette, reine Szenen-Effekte nicht
+  function takt(dt) { if (vorher || !aktiv()) return; uhrT += dt; E.forEach(e => { if (e.on && e.takt) try { e.takt(dt); } catch (x) { stoerung(e, x); } }); }
+  const zeichnet = () => { const z = !vorher && nachbild(); if (!z && FX.grade) FX.grade.uniforms.uCon.value = BLACK; LABO.h = z && an('pixel') ? innen(renderer.getDrawingBufferSize(OUT))[1] : 0; return z; };
+  function stoerung(e, x) { e.fehler = 'läuft auf diesem Gerät nicht'; console.warn('Grafik-Labor: ' + e.name + ' abgeschaltet', x && x.message || x); e.on = false; try { if (e.aus) e.aus(); } catch (y) { /* egal */ } key = ''; if (!nachbild()) freigeben(); LAB.zeichne(); }
 
   /* ---------- Bausteine ---------- */
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -8660,20 +8668,21 @@ vec3 pos(vec2 uv){ uv = (floor(uv / uTexel) + 0.5) * uTexel; float z = tiefe(uv)
     if (o.tief) { rt.depthTexture = new THREE.DepthTexture(b, h, THREE.UnsignedIntType); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; }
     return rt;
   }
-  const brauchtTiefe = () => an('ao') || an('nebel') || an('schaerfe') || an('linien');
+  const brauchtTiefe = () => an('ao') || an('nebel') || an('schaerfe') || an('linien') || an('strahlen') || an('volumen');
   function innen(o) { if (!an('pixel')) return [o.x, o.y]; const k = Math.min(1, w('pixel', 'zeilen') / Math.min(o.x, o.y)); return [Math.max(16, Math.round(o.x * k)), Math.max(16, Math.round(o.y * k))]; }
   function ziele(b, h) {
-    const tief = brauchtTiefe(), ms = !an('pixel') && !an('glatt'), ab = tief || an('glatt') || FX.on, k = [b, h, tief, ms, ab, an('ao'), an('schaerfe'), FX.on, !!FX.composer].join();
+    const tief = brauchtTiefe(), ms = !an('pixel') && !an('glatt'), ab = tief || an('glatt') || an('bewegung') || FX.on, k = [b, h, tief, ms, ab, an('ao'), an('schaerfe'), an('strahlen') || an('volumen'), FX.on, !!FX.composer].join();
     if (T && k === key) return; const f = T && T.fokus; freiZiele(true); key = k;
     T = { szene: ziel(b, h, { szene: true, tief, ms, f: ab ? 0 : THREE.LinearFilter }) };
     if (ab) { T.a = ziel(b, h); T.b = ziel(b, h); }
     const hb = Math.max(1, b >> 1), hh = Math.max(1, h >> 1);
     if (an('ao')) { T.ao = ziel(hb, hh, { type: THREE.UnsignedByteType }); T.ao2 = ziel(hb, hh, { type: THREE.UnsignedByteType }); }
+    if (an('strahlen') || an('volumen')) { T.h1 = ziel(hb, hh); T.h2 = ziel(hb, hh); }
     if (an('schaerfe')) { T.un = ziel(hb, hh); T.fokus = f || [0, 1].map(() => ziel(1, 1, { f: THREE.NearestFilter })); } else if (f) f.forEach(q => q.dispose());
     if (FX.composer) { FX.composer.renderTarget1.setSize(4, 4); FX.composer.renderTarget2.setSize(4, 4); if (FX.on) FX.bloom.setSize(b, h); }   // Speicher der normalen Kette ruht solange
     if (kern.smaa) { kern.smaa.edgesRT.setSize(b, h); kern.smaa.weightsRT.setSize(b, h); kern.smaa.materialEdges.uniforms.resolution.value.set(1 / b, 1 / h); kern.smaa.materialWeights.uniforms.resolution.value.set(1 / b, 1 / h); kern.smaa.materialBlend.uniforms.resolution.value.set(1 / b, 1 / h); }
   }
-  function freiZiele(ohneFokus) { if (!T) return; ['szene', 'a', 'b', 'ao', 'ao2', 'un'].forEach(k => { if (T[k]) { if (T[k].depthTexture) T[k].depthTexture.dispose(); T[k].dispose(); } }); if (!ohneFokus && T.fokus) T.fokus.forEach(q => q.dispose()); T = null; }
+  function freiZiele(ohneFokus) { if (!T) return; ['szene', 'a', 'b', 'ao', 'ao2', 'un', 'h1', 'h2'].forEach(k => { if (T[k]) { if (T[k].depthTexture) T[k].depthTexture.dispose(); T[k].dispose(); } }); if (!ohneFokus && T.fokus) T.fokus.forEach(q => q.dispose()); T = null; }
   function freigeben() {   // alles aus: Texturen und Shader weg, normale Kette wieder in voller Größe
     if (T) { freiZiele(); if (FX.composer) FX.composer.setSize(window.innerWidth, window.innerHeight); }
     weg(() => true); key = ''; schilder(false); if (FX.grade) FX.grade.uniforms.uCon.value = BLACK;
@@ -8685,8 +8694,11 @@ vec3 pos(vec2 uv){ uv = (floor(uv / uTexel) + 0.5) * uTexel; float z = tiefe(uv)
   }
 
   /* ---------- Ein Bild ---------- */
-  function render(dt) { try { bild(dt); } catch (x) { console.warn('Grafik-Labor', x); E.filter(e => e.on).forEach(e => stoerung(e, x)); renderer.setRenderTarget(null); renderer.render(scene, camera); return; } if (pruefen > 0 && --pruefen === 0) pruefe(); }
+  function render(dt) { try { bild(dt); } catch (x) { console.warn('Grafik-Labor', x); E.filter(e => e.on).forEach(e => stoerung(e, x)); renderer.setRenderTarget(null); renderer.render(scene, camera); } }
+  const nachher = () => { if (pruefen > 0 && --pruefen === 0) pruefe(); };
   function pruefe() {   // Shader, die der Grafiktreiber ablehnt, schalten ihren Effekt ab
+    for (const k in SM) { const p = renderer.properties.get(SM[k]), g = p.currentProgram || p.program; if (g && g.diagnostics && !g.diagnostics.runnable && by[SM[k].userData.wer].on) stoerung(by[SM[k].userData.wer], 'Shader ' + k); }
+    if (LI.SH.typ && renderer.info.programs.some(p => p.diagnostics && !p.diagnostics.runnable && /Phong|Lambert/.test(p.name))) ['weich', 'kaskade'].forEach(id => { if (an(id)) stoerung(by[id], 'Schatten-Shader'); });
     for (const k in mats) { const p = renderer.properties.get(mats[k]), g = p.currentProgram || p.program; if (g && g.diagnostics && !g.diagnostics.runnable) { const m = mats[k]; m.userData.wer.split(',').forEach(id => { if (an(id)) stoerung(by[id], 'Shader ' + k); }); weg(q => q === k); } }
   }
   function bild(dt) {
@@ -8707,12 +8719,16 @@ vec3 pos(vec2 uv){ uv = (floor(uv / uTexel) + 0.5) * uTexel; float z = tiefe(uv)
       if (d.NEBEL) { u.uNeb.value.set(w('nebel', 'dichte'), w('nebel', 'boden'), w('nebel', 'hoehe')); u.uNC.value.copy(LI.skyU.uHor.value).lerp(LI.skyU.uTop.value, 0.12); const n = LI.DAY.night || 0; u.uNC.value.r += 0.05 * n; u.uNC.value.g += 0.055 * n; u.uNC.value.b += 0.07 * n; u.uCam.value = camera.matrixWorld; u.uT.value = tm; }
       mal(m, z); tausch();
     }
+    if (an('volumen') || an('strahlen')) sonneWerte();
+    if (an('volumen') && S2.volumen(l, z, b, h)) tausch();
+    if (an('strahlen') && S2.strahlen(l, z)) tausch();
     if (an('schaerfe')) {
       const f = T.fokus, a = mat('fokus', 'schaerfe', FOK_FS, Object.assign({ uFest: { value: 0 }, uK: { value: 1 } }, kernU)); a.uniforms.tDiffuse.value = f[0].texture; a.uniforms.uFest.value = w('schaerfe', 'fokus'); a.uniforms.uK.value = 1 - Math.exp(-dt * 5); mal(a, f[1]); f.reverse();
       const U = () => Object.assign({ tFok: { value: null }, uS: { value: 1 }, uMax: { value: new THREE.Vector2() }, tUn: { value: null } }, kernU), g = mat('unscharf', 'schaerfe', UNS_FS, U(), { N: touchy ? 20 : 34 }), c = mat('schaerfe', 'schaerfe', SCH_FS, U()), r = 0.016 * w('schaerfe', 'groesse');
       [g, c].forEach(m => { m.uniforms.tDiffuse.value = l.texture; m.uniforms.tFok.value = f[0].texture; m.uniforms.uS.value = w('schaerfe', 'staerke'); m.uniforms.uMax.value.set(r * h / b, r); });
       mal(g, T.un); c.uniforms.tUn.value = T.un.texture; mal(c, z); tausch();
     }
+    if (an('bewegung') && S2.bewegung(l, z, b, h, dt)) tausch();
     if (FX.on) {   // vorhandene Durchläufe des Spiels, mit den Reglern des Labors
       const g = FX.grade.uniforms; if (an('bloom')) { FX.bloom.strength *= w('bloom', 'bloom'); g.uSat.value *= w('bloom', 'farbe'); g.uCon.value = BLACK * w('bloom', 'kontrast'); } else g.uCon.value = BLACK;
       FX.bloom.renderToScreen = false; FX.bloom.render(renderer, z, l, dt, false); FX.grade.renderToScreen = false; FX.grade.render(renderer, z, l, dt, false); tausch();
@@ -8856,16 +8872,232 @@ void main(){
   register({ id: 'palette', name: 'Farbpalette mit Dithering', gruppe: 'Stil', kosten: 1, text: 'Wenige feste Farben, Zwischentöne entstehen durch ein Punktraster.', stelle: 'überall', params: { farben: { name: 'Farben', wahl: [['s16', '16'], ['s32', '32'], ['s64', '64'], ['ega', 'EGA'], ['c64', 'C64'], ['gb', '4 Grün']], start: 's32' }, raster: [0, 2, 1, 'Raster'] }, aus() { for (const k in pal) { pal[k].tex.dispose(); delete pal[k]; } } });
   register({ id: 'roehre', name: 'Röhrenmonitor', gruppe: 'Stil', kosten: 1, text: 'Gewölbtes Glas, Bildzeilen und leichte Farbsäume.', stelle: 'überall', params: { woelbung: [0, 1.5, 0.7, 'Wölbung'], zeilen: [0, 1, 0.6, 'Zeilen'], saum: [0, 2, 0.6, 'Farbsaum'] } });
 
+  /* ---------- Stufe 2: Schatten, Luft, Bewegung ----------
+     szene: true = wirkt in der 3D-Szene selbst und braucht die Bildkette nicht. takt(dt) läuft jedes Bild, solange der Effekt sichtbar ist. */
+  const SM = {}, smat = (k, wer, o) => { const m = new THREE.ShaderMaterial(o); m.name = k; m.userData.wer = wer; SM[k] = m; pruefen = Math.max(pruefen, 3); return m; };
+  const rein = o => { o.frustumCulled = false; o.userData.noShadow = true; o.castShadow = o.receiveShadow = false; scene.add(o); return o; };
+  const raus = (o, k) => { if (!o) return null; scene.remove(o); o.geometry.dispose(); if (SM[k]) { SM[k].dispose(); delete SM[k]; } return null; };
+  const scale = () => (LABO.h || renderer.domElement.height) / 2 / Math.tan(camera.fov * Math.PI / 360);
+  let uhrT = 0;
+
+  // Schatten: neuer Zweig im Schatten-Shader von three.js. Er steht dort, wo sonst der ungenutzte einfache Schatten stünde (Typ 7), die Stufen Hoch und Niedrig bleiben unberührt.
+  // shadowRadius trägt: Weichheit (0 bis 3,9) + 4 bei Staffelung + 8 × halbe Kantenlänge der Schattenkarte in Metern
+  { const C = THREE.ShaderChunk, k = 'shadowmap_pars_fragment', a = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );', b = 'float getShadow(';
+    if (C[k].split(a).length === 2 && C[k].split(b).length === 2) C[k] = C[k].replace(a, 'shadow = laborSchatten( shadowMap, shadowMapSize, shadowRadius, shadowCoord.xyz );').replace(b, `
+#if !defined( SHADOWMAP_TYPE_PCF ) && !defined( SHADOWMAP_TYPE_PCF_SOFT ) && !defined( SHADOWMAP_TYPE_VSM )
+float laborSchatten( sampler2D karte, vec2 px, float r, vec3 c ) {
+  vec3 gx = dFdx( c ), gy = dFdy( c ); float det = gx.x * gy.y - gx.y * gy.x; vec2 neig = abs( det ) < 1e-14 ? vec2( 0.0 ) : vec2( gy.y * gx.z - gx.y * gy.z, gx.x * gy.z - gy.x * gx.z ) / det;   // Neigung der Fläche in der Schattenkarte, sonst beschattet sie sich bei tiefer Sonne selbst
+  float E = floor( r / 8.0 ), maxN = 6.0 * 2.0 * E / 279.0; neig *= min( 1.0, maxN / max( length( neig ), 1e-6 ) ); r -= 8.0 * E; bool staffel = r > 3.95; if ( staffel ) r -= 4.0;
+  float phi = 6.2832 * fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
+  float e = E, tile = 0.0, tiles = 1.0; vec2 q = c.xy - 0.5; float m = 2.0 * max( abs( q.x ), abs( q.y ) ) * ( 1.02 + 0.012 * phi );
+  if ( staffel ) { tiles = 3.0; tile = 2.0; if ( m < 0.0771 ) { e = E / 12.96; tile = 0.0; c.z += 0.0004; } else if ( m < 0.277 ) { e = E / 3.6; tile = 1.0; c.z += 0.0002; } else c.z -= 0.0008; }
+  vec2 uv = q * E / e + 0.5; float je = 1.0 / ( 2.0 * e ), korn = 2.0 * e / px.x, k = r * 0.085, rad = korn * 1.3;
+  if ( r > 0.01 ) { float s = 0.0, n = 0.0, R = min( 0.15 + k * 9.0, 1.6 );
+    for ( int i = 0; i < NSUCH; i ++ ) { float f = float( i ) + 0.5, a = f * 2.39996 + phi; vec2 p = clamp( uv + vec2( cos( a ), sin( a ) ) * sqrt( f / float( NSUCH ) ) * R * je, 0.001, 0.999 ); float d = unpackRGBAToDepth( texture2D( karte, vec2( ( p.x + tile ) / tiles, p.y ) ) ); if ( d < c.z + min( dot( neig, p - uv ) * e / E, 0.004 ) ) { s += d; n += 1.0; } }
+    if ( n < 0.5 ) return 1.0; rad = clamp( ( c.z - s / n ) * 279.0 * k, korn * 1.3, 1.6 ); }
+  float z = c.z - rad * 0.0004, l = 0.0;
+  for ( int i = 0; i < NWEICH; i ++ ) { float f = float( i ) + 0.5, a = f * 2.39996 + phi; vec2 p = clamp( uv + vec2( cos( a ), sin( a ) ) * sqrt( f / float( NWEICH ) ) * rad * je, 0.001, 0.999 ); l += step( z + dot( neig, p - uv ) * e / E, unpackRGBAToDepth( texture2D( karte, vec2( ( p.x + tile ) / tiles, p.y ) ) ) ); }
+  return l / float( NWEICH );
+}
+#endif
+float getShadow(`.replace(/NSUCH/g, touchy ? '8' : '12').replace(/NWEICH/g, touchy ? '12' : '24')); }
+  const SW = { vor: null };
+  function schattenArt() {   // stellt die Schattenkarte nach den beiden Schaltern ein (weicher, gestaffelt)
+    const we = by.weich.on && !vorher, ka = by.kaskade.on && !vorher, SH = LI.SH, sh = LI.sun.shadow;
+    if ((we || ka) && SW.vor === null) SW.vor = SH.q;
+    let q = SH.q; if ((we || ka) && q === 'aus') q = 'niedrig'; if (!we && !ka && SW.vor !== null) { if (SW.vor === 'aus' && q === 'niedrig') q = 'aus'; if (!vorher) SW.vor = null; }
+    SH.typ = we || ka ? 7 : 0; SH.weit = ka ? w('kaskade', 'weite') : 0; SH.kachel = ka ? (touchy ? 1024 : 2048) : 0;
+    if (!!SW.ka !== ka) {
+      if (sh.map) { sh.map.dispose(); sh.map = null; } SW.ka = ka;
+      if (ka) {   // drei Karten nebeneinander in einer Textur: 1/12,96, 1/3,6 und ganze Reichweite, alle um die Kamera
+        sh._viewportCount = 3; sh._frameExtents.set(3, 1); sh._viewports = [0, 1, 2].map(i => new THREE.Vector4(i, 0, 1, 1));
+        SW.kam = sh.camera; const K = [0, 1, 2].map(() => sh.camera.clone());   // je Karte eine eigene Kamera, sonst lädt three.js die Projektion nicht neu
+        sh.updateMatrices = function (l, i) { const c = this.camera = K[i], e = SH.ext / [12.96, 3.6, 1][i]; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); Object.getPrototypeOf(this).updateMatrices.call(this, l, i); };
+      } else { delete sh.updateMatrices; sh.camera = SW.kam; sh._viewportCount = 1; sh._frameExtents.set(1, 1); sh._viewports = [new THREE.Vector4(0, 0, 1, 1)]; }
+    }
+    LI.setShadows(q); schattenWert(); if (!SH.typ) sh.radius = 1;
+  }
+  const schattenWert = () => { if (LI.SH.typ) LI.sun.shadow.radius = (by.weich.on ? Math.min(3.9, w('weich', 'staerke')) : 0) + (by.kaskade.on ? 4 : 0) + 8 * Math.round(LI.SH.ext); };
+  register({ id: 'weich', name: 'Weichere Schatten', gruppe: 'Licht', kosten: 2, szene: true, sonne: true, text: 'Am Fuß eines Gegenstands scharf, mit dem Abstand immer weicher, wie bei echter Sonne.', stelle: 'Sonnenseite', params: { staerke: [0.2, 3, 1, 'Weichheit'] }, an: schattenArt, aus: schattenArt, setze: schattenWert, takt: schattenWert });
+  register({ id: 'kaskade', name: 'Gestaffelte Schatten', gruppe: 'Licht', kosten: 3, szene: true, sonne: true, text: 'Drei Schattenkarten statt einer: vorn sehr fein, hinten bis weit ins Gelände. Zeichnet das Gebäude dafür öfter.', stelle: 'Sonnenseite', params: { weite: [60, 220, 130, 'Reichweite', 'm'] }, an: schattenArt, aus: schattenArt, setze: schattenArt, takt: schattenWert });
+
+  // Schattenkarte der Sonne in eigenen Shadern lesen: 1 = Sonne kommt hin
+  const SONNE = `uniform highp sampler2D tSch; uniform mat4 uSM; uniform float uStaf;
+float sonne(vec3 w){ vec3 c = (uSM * vec4(w, 1.0)).xyz; vec2 q = c.xy - 0.5; float m = 2.0 * max(abs(q.x), abs(q.y)); if (m > 0.98 || c.z > 1.0) return 1.0; vec2 uv = c.xy;
+  if (uStaf > 0.5) { float k = m < 0.075 ? 0.0 : m < 0.27 ? 1.0 : 2.0; uv = q * (k < 0.5 ? 12.96 : k < 1.5 ? 3.6 : 1.0) + 0.5; uv.x = (uv.x + k) / 3.0; }
+  return step(c.z - 0.0006, dot(texture2D(tSch, uv), vec4(255.0 / 256.0 / 16777216.0, 255.0 / 256.0 / 65536.0, 255.0 / 256.0 / 256.0, 255.0 / 256.0))); }
+`;
+  const sonU = { tSch: { value: null }, uSM: { value: null }, uStaf: { value: 0 }, uSon: { value: new THREE.Color() }, uSD: { value: new THREE.Vector3() } };
+  function sonneWerte() { const s = LI.sun, m = s.shadow.map; sonU.tSch.value = m ? m.texture : null; sonU.uSM.value = s.shadow.matrix; sonU.uStaf.value = SW.ka ? 1 : 0; sonU.uSon.value.copy(s.color).multiplyScalar(s.intensity); sonU.uSD.value.copy(s.position).sub(s.target.position).normalize(); }
+  const ohneSchatten = { q: null }, brauchtSchatten = v => { if (v && LI.SH.q === 'aus') { ohneSchatten.q = 'aus'; LI.setShadows('niedrig'); } else if (!v && ohneSchatten.q && !an('volumen') && !an('staub') && !an('weich') && !an('kaskade')) { if (LI.SH.q === 'niedrig') LI.setShadows('aus'); ohneSchatten.q = null; } };
+
+  register({ id: 'strahlen', name: 'Lichtstrahlen', gruppe: 'Atmosphäre', kosten: 2, sonne: true, text: 'Strahlenkranz, wenn du Richtung Sonne oder Mond schaust und etwas davorsteht.', stelle: 'Gegenlicht', params: { staerke: [0, 2, 1, 'Stärke'], laenge: [0.2, 1, 0.7, 'Länge'] }, aus() { weg(k => k.startsWith('strahl')); } });
+  register({ id: 'volumen', name: 'Volumetrischer Nebel', gruppe: 'Atmosphäre', kosten: 3, sonne: true, text: 'Dunst, in dem die Sonne echte Lichtbahnen wirft. Ersetzt die einfachen Strahlen unter dem Glasdach.', stelle: 'Lichtbahn', params: { dichte: [0.2, 3, 1, 'Dichte'], licht: [0, 3, 1, 'Lichtbahnen'] },
+    an() { brauchtSchatten(true); }, aus() { weg(k => k.startsWith('vol')); brauchtSchatten(false); }, takt() { GLOW2.beamU.uA.value *= 0.15; } });
+  let staub = null;
+  register({ id: 'staub', name: 'Staub im Sonnenlicht', gruppe: 'Atmosphäre', kosten: 1, szene: true, sonne: true, text: 'Schwebende Körnchen in den Räumen. Sie leuchten nur dort, wo die Sonne wirklich hinkommt.', stelle: 'Lichtbahn', params: { menge: [0.1, 1, 0.5, 'Menge'], groesse: [0.5, 3, 1, 'Größe'] },
+    an() {
+      brauchtSchatten(true); const n = touchy ? 5000 : 12000, r = F.rng32(77), p = new Float32Array(n * 3), a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) p[i * 3 + j] = r(); a[i * 2] = r(); a[i * 2 + 1] = i / n; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aW', new THREE.BufferAttribute(a, 2)); const W = F.WXU;
+      staub = rein(new THREE.Points(g, smat('staub', 'staub', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: Object.assign({ tWH: W.tWH, uWR: W.uWR, uC: { value: new THREE.Vector3() }, uT: { value: 0 }, uA: { value: 1 }, uG: { value: 1 }, uScale: { value: 500 } }, sonU),
+        vertexShader: SONNE + `uniform sampler2D tWH; uniform vec4 uWR; uniform vec3 uC, uSD; uniform float uT, uA, uG, uScale; attribute vec2 aW; varying float vA;
+float dach(vec2 p){ vec2 q = (p - uWR.xy) * uWR.zw; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return -1.0; vec4 t = texture2D(tWH, q); return (t.r * 65280.0 + t.g * 255.0) / 65535.0 * 24.0 - 1.0; }
+void main(){ vec3 B = vec3(20.0, 11.0, 20.0); float k = aW.x * 6.2832; vec3 p = position * B + vec3(sin(uT * 0.13 + k) * 0.7 + uT * 0.03, sin(uT * 0.09 + k * 3.0) * 0.5 - uT * 0.02, cos(uT * 0.11 + k * 2.0) * 0.7); p = mod(p - uC + 0.5 * B, B) - 0.5 * B + uC;
+  vec4 mv = viewMatrix * vec4(p, 1.0); float d = max(-mv.z, 0.05); vec3 e = abs(p - uC) / (0.5 * B); float funkeln = 0.55 + 0.45 * sin(uT * (0.7 + aW.x) + k * 9.0);
+  vA = sonne(p) * funkeln * (1.0 - smoothstep(0.7, 1.0, max(e.x, max(e.y, e.z)))) * smoothstep(0.3, 0.9, d) * (0.6 + 1.6 * pow(max(dot(normalize(p - uC), uSD), 0.0), 3.0));
+  float px = uScale * 0.013 * uG * (0.6 + 0.8 * fract(aW.x * 13.0)) / d; vA *= min(1.0, px / 1.9); gl_PointSize = clamp(px, 1.9, 26.0); gl_Position = projectionMatrix * mv; if (aW.y > uA || p.y > dach(p.xz) || vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+        fragmentShader: 'uniform vec3 uSon; varying float vA; void main(){ float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)) * vA; gl_FragColor = vec4(uSon * a * 1.7, 1.0); }' }))); staub.renderOrder = 7;
+    }, aus() { staub = raus(staub, 'staub'); brauchtSchatten(false); },
+    takt() { sonneWerte(); const u = staub.material.uniforms; u.uT.value = uhrT; u.uC.value.copy(camera.position); u.uA.value = w('staub', 'menge'); u.uG.value = w('staub', 'groesse'); u.uScale.value = scale(); } });
+
+  // Regen und Schnee: Das Wetter gibt es im Spiel, hier kommen Menge und Wind dazu
+  const NS = { vor: null, art: '', extra: null, x: 0, z: 0 };
+  function niederschlag() {
+    if (NS.vor === null) NS.vor = WX.ST.mode; NS.art = w('wetter', 'art'); WX.set(NS.art, true); drawOpts();
+    if (NS.extra) NS.extra.forEach(m => { scene.remove(m); m.geometry.dispose(); }); const sn = NS.art === 'schnee', M0 = WX.meshes;
+    const ex = sn ? [WX.flakes(22000 * (touchy ? 0.5 : 1), [30, 16, 30], 0.03, 1.7, 5), WX.flakes(26000 * (touchy ? 0.5 : 1), [110, 34, 110], 0.06, 1.8, 6)] : [WX.drops(8400 * (touchy ? 0.5 : 1), [26, 14, 26], 7)];
+    ex.forEach((m, i) => { m.material.dispose(); m.material = M0[sn ? i : 2].material; }); NS.extra = ex;
+  }
+  register({ id: 'wetter', name: 'Regen und Schnee', gruppe: 'Atmosphäre', kosten: 1, szene: true, text: 'Gibt es im Spiel schon („Wetter“). Hier vom Rieseln bis zum Sturm. Fällt nur, wo kein Dach ist.', stelle: 'Draußen, Innenhof', params: { art: { name: 'Art', wahl: [['schnee', 'Schnee'], ['regen', 'Regen']], start: 'schnee' }, menge: [0.1, 3, 2, 'Menge'], wind: [0, 3, 1, 'Wind'] },
+    an: niederschlag, setze(k) { if (k === 'art') niederschlag(); }, aus() { if (NS.extra) NS.extra.forEach(m => { scene.remove(m); m.geometry.dispose(); }); NS.extra = null; if (WX.ST.mode === NS.art && NS.vor) WX.set(NS.vor, true); NS.vor = null; WX.wind.uWD.value.set(0, 0); WX.wind.uWV.value.set(0, 0); drawOpts(); },
+    takt(dt) { const m = w('wetter', 'menge'), v = w('wetter', 'wind') * (0.75 + 0.35 * Math.sin(uhrT * 0.7) + 0.2 * Math.sin(uhrT * 1.9)); NS.x = (NS.x + v * 1.9 * dt) % 3300; NS.z = (NS.z + v * 0.8 * dt) % 3300; WX.wind.uWD.value.set(NS.x, NS.z); WX.wind.uWV.value.set(v * 1.9, v * 0.8);
+      WX.meshes.forEach(q => { q.material.uniforms.uA.value *= Math.min(1, m); }); NS.extra.forEach(q => { const g = q.geometry, n = g.index ? g.index.count : g.attributes.position.count; q.visible = m > 1; g.setDrawRange(0, Math.round(n * (m - 1) / 2 / 6) * 6); }); } });
+
+  let kuppel = null;
+  register({ id: 'himmel', name: 'Himmel und Wolken', gruppe: 'Atmosphäre', kosten: 2, szene: true, text: 'Berechnete Wolken, die ziehen, von der Sonne beleuchtet werden und abends glühen. Folgt Uhrzeit und Wetter.', stelle: 'Draußen, abends bei klarem Wetter', params: { wolken: [0, 1, 0.45, 'Bewölkung'], tempo: [0, 5, 1, 'Tempo'], glut: [0, 2, 1, 'Farbglut'] },
+    an() {
+      kuppel = rein(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), smat('himmel', 'himmel', { side: THREE.BackSide, depthWrite: false, fog: false, defines: { OKT: touchy ? 4 : 5 }, uniforms: Object.assign({ uW: { value: 0.5 }, uZ: { value: 0 }, uGl: { value: 1 } }, LI.skyU),
+        vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform vec3 uTop, uHor, uGround, uSunCol, uSun, uMoon; uniform float uSunVis, uNight, uCov, uHaze, uW, uZ, uGl; varying vec3 vDir;
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < OKT; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(3.1, 1.7) + uZ * 0.05 * float(i); a *= 0.5; } return s; }
+float dichte(vec2 p, float w){ float n = fbm(p + 0.5 * vn(p * 0.7 + 9.0)); return smoothstep(0.0, 0.3, n - mix(0.68, 0.14, w)); }
+void main(){ vec3 d = normalize(vDir); float h = d.y, tief = 1.0 - smoothstep(0.05, 0.45, uSun.y);
+  vec3 col = h > 0.0 ? mix(uHor, uTop * (1.0 - 0.22 * smoothstep(0.3, 1.0, h)), pow(clamp(h, 0.0, 1.0), 0.5)) : mix(uHor, uGround, clamp(-h * 5.0, 0.0, 1.0));
+  float above = smoothstep(-0.03, 0.02, h), s = max(dot(d, uSun), 0.0), seite = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSun.xz + 1e-5));
+  col += uSunCol * uGl * tief * uSunVis * pow(seite, 3.0) * exp(-max(h, 0.0) * 5.0) * 0.45 * above;
+  col = mix(col, vec3(0.62, 0.38, 0.55), uGl * tief * uSunVis * 0.28 * pow(1.0 - seite, 1.5) * exp(-abs(h - 0.16) * 9.0));
+  col += uSunCol * (pow(s, 6.0) * 0.28 + pow(s, 60.0) * 0.45) * uSunVis * above; col = mix(col, vec3(2.4, 2.3, 2.1), smoothstep(0.99935, 0.9997, s) * uSunVis * above);
+  float m = max(dot(d, uMoon), 0.0); col += vec3(0.55, 0.65, 0.9) * pow(m, 40.0) * 0.15 * uNight * (1.0 - 0.8 * uCov); col = mix(col, vec3(0.9, 0.92, 0.98), smoothstep(0.99955, 0.9998, m) * uNight * above * (1.0 - uCov));
+  if (h > 0.0) {
+    vec3 q = floor(d * 380.0); float st = hash(q); col += vec3(step(0.9972, st) * (0.5 + 0.5 * hash(q + 7.0))) * uNight * smoothstep(0.02, 0.3, h) * (1.0 - uCov);
+    vec3 L = uNight > 0.5 ? uMoon : uSun; vec2 p = d.xz / (h + 0.13) * 1.15 + vec2(uZ * 0.02, uZ * 0.008); float w = max(uW, uCov * 0.95), a = dichte(p, w);
+    if (a > 0.003) { float b = dichte(p + normalize(L.xz + 1e-4) * 0.16, w), licht = clamp(0.62 + 0.9 * (a - b) - 0.28 * a, 0.0, 1.0), g = dot(mix(uHor, uTop, 0.4), vec3(0.3, 0.59, 0.11));
+      vec3 hell = mix(vec3(1.0), uSunCol * 1.15, 0.25 + 0.6 * tief * uGl) * (0.35 + 0.75 * g), dunkel = mix(uHor, uTop, 0.55) * 0.82; hell = mix(hell, vec3(0.30, 0.34, 0.46), uNight); dunkel = mix(dunkel, vec3(0.05, 0.06, 0.10), uNight * 0.8);
+      vec3 wo = mix(dunkel, hell, licht); wo = mix(wo, vec3(g) * (0.75 + 0.4 * licht), uCov * 0.85); wo += uSunCol * pow(s, 10.0) * (1.0 - a) * 0.8 * uSunVis; wo += vec3(0.4, 0.45, 0.6) * pow(m, 30.0) * (1.0 - a) * uNight * 0.5;
+      col = mix(col, wo, a * smoothstep(0.015, 0.22, h) * 0.96 * (1.0 - uHaze * 0.8)); }
+  }
+  col = mix(col, uHor, uHaze * exp(-max(h, 0.0) * 2.2)); gl_FragColor = vec4(col, 1.0); }` }))); kuppel.renderOrder = -10;
+    }, aus() { kuppel = raus(kuppel, 'himmel'); LI.sky.visible = true; },
+    takt(dt) { LI.sky.visible = false; LI.clouds.forEach(c => { c.visible = false; }); const u = kuppel.material.uniforms; u.uZ.value += dt * w('himmel', 'tempo'); u.uW.value = w('himmel', 'wolken'); u.uGl.value = w('himmel', 'glut'); kuppel.position.copy(camera.position); } });
+
+  // Treffer-Partikel: 480 Plättchen in einem Zeichenaufruf, die Flugbahn rechnet die Grafikkarte
+  const ZEI = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß!?♥★●■▲☺', TP = { m: null, i: 0, n: 480 };
+  function treffer(x, y, z, boden, wort) {
+    if (!an('treffer') || !TP.m || vorher) return; const g = TP.m.geometry, S0 = g.attributes.aS, V = g.attributes.aV, C = g.attributes.aC, art = w('treffer', 'art'), n = Math.round(w('treffer', 'menge')), txt = Array.from(String(wort || 'MEGA').toUpperCase()).filter(c => ZEI.includes(c)); if (!txt.length) txt.push('!');
+    for (let k = 0; k < n; k++) {
+      const i = TP.i = (TP.i + 1) % TP.n, typ = art === 'mix' ? ['wort', 'herz', 'konfetti'][k % 3] : art, a = Math.random() * 6.283, v = 0.7 + Math.random() * 2.1, c = typ === 'wort' ? txt[k % txt.length] : typ === 'herz' ? (k % 5 ? '♥' : '★') : '●■▲■'[k % 4];
+      S0.setXYZW(i, x, y, z, uhrT + Math.random() * 0.08); V.setXYZW(i, Math.cos(a) * v, typ === 'herz' ? 0.7 + Math.random() * 1.1 : 1.8 + Math.random() * 2.4, Math.sin(a) * v, boden); C.setXYZW(i, ZEI.indexOf(c), typ === 'herz' ? 0.96 + Math.random() * 0.06 : Math.random(), typ === 'wort' ? 0.26 : typ === 'herz' ? 0.2 : 0.085, typ === 'wort' ? 0 : typ === 'herz' ? 1 : 2);
+    } S0.needsUpdate = V.needsUpdate = C.needsUpdate = true;
+  }
+  register({ id: 'treffer', name: 'Treffer-Partikel', gruppe: 'Bewegung', kosten: 1, szene: true, text: 'Trifft ein Wort, purzeln seine Buchstaben heraus, Herzen steigen auf oder es regnet Konfetti.', stelle: 'Lehrkraft, in einer Runde', params: { art: { name: 'Art', wahl: [['wort', 'Buchstaben'], ['herz', 'Herzen'], ['konfetti', 'Konfetti'], ['mix', 'Alles']], start: 'wort' }, menge: [8, 120, 40, 'Menge'] },
+    knopf: ['Hier auslösen', () => { const c = Math.cos(P.yaw), s = Math.sin(P.yaw); treffer(P.x + c * 2.8, P.y + 1.5, P.z + s * 2.8, P.y, 'FLURFUNK'); }],
+    an() {
+      const tex = new THREE.CanvasTexture(F.cv(512, 512, (g, W, H) => { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; Array.from(ZEI).forEach((c, i) => { const x = (i % 8) * 64 + 32, y = (i >> 3) * 64 + 32; if (c === '■') g.fillRect(x - 24, y - 24, 48, 48); else if (c === '●') { g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill(); } else if (c === '▲') { g.beginPath(); g.moveTo(x, y - 24); g.lineTo(x + 25, y + 20); g.lineTo(x - 25, y + 20); g.fill(); } else if (c === '♥') { g.beginPath(); g.moveTo(x, y + 24); g.bezierCurveTo(x - 44, y - 8, x - 18, y - 36, x, y - 12); g.bezierCurveTo(x + 18, y - 36, x + 44, y - 8, x, y + 24); g.fill(); } else { g.font = '900 52px Rubik, sans-serif'; g.fillText(c, x, y + 3, 58); } }); }));
+      const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.attributes.position = q.attributes.position; g.attributes.uv = q.attributes.uv; ['aS', 'aV', 'aC'].forEach(k => g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(TP.n * 4).fill(k === 'aS' ? -99 : 0), 4))); g.instanceCount = TP.n;
+      TP.m = rein(new THREE.Mesh(g, smat('treffer', 'treffer', { side: THREE.DoubleSide, uniforms: { tA: { value: tex }, uT: { value: 0 } },
+        vertexShader: `attribute vec4 aS, aV, aC; uniform float uT; varying vec2 vUv; varying vec3 vC; varying float vL;
+vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+void main(){ float t = uT - aS.w, leben = aC.w > 1.5 ? 5.0 : aC.w > 0.5 ? 2.4 : 3.6; if (t < 0.0 || t > leben) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float br = aC.w > 1.5 ? 2.6 : 1.0, w = (1.0 - exp(-br * t)) / br, id = aV.x * 7.0 + aV.z * 3.0; vec3 p = aS.xyz + vec3(aV.x, 0.0, aV.z) * w; float gr = aC.z * 0.5;
+  if (aC.w > 1.5) p.y += aV.y * w - 0.75 * t + 0.75 * w; else if (aC.w > 0.5) { p.y += aV.y * t; p.x += sin(t * 3.0 + id) * 0.12; } else p.y += aV.y * t - 4.4 * t * t;
+  float y0 = aV.w + (aC.w > 1.5 ? 0.02 : gr * 0.8); bool liegt = p.y < y0 && aC.w < 0.5 || p.y < y0 && aC.w > 1.5; if (liegt) { float n = p.y - y0; p.y = y0 + (aC.w < 0.5 ? max(0.0, 0.16 * abs(sin(t * 9.0 + id)) * exp(-1.6 * max(t - 1.0, 0.0)) * (1.0 - smoothstep(1.4, 2.0, t))) : 0.0); }
+  float a = aC.w > 0.5 && aC.w < 1.5 ? sin(t * 2.0 + id) * 0.3 : liegt ? id : id + t * (2.0 + fract(id) * 3.0), sc = aC.z * min(1.0, t * 9.0) * (1.0 - smoothstep(leben - 0.6, leben, t)); vec2 c = position.xy; if (aC.w > 1.5 && !liegt) c.x *= cos(t * 9.0 + id); c = mat2(cos(a), sin(a), -sin(a), cos(a)) * c * sc;
+  vec4 mv = viewMatrix * vec4(p, 1.0); if (liegt && aC.w > 1.5) mv = viewMatrix * vec4(p + vec3(c.x, 0.004, c.y), 1.0); else mv.xy += c;
+  vUv = (vec2(mod(aC.x, 8.0), 7.0 - floor(aC.x / 8.0)) + uv) / 8.0; vC = mix(vec3(1.0), hue(aC.y), 0.78); vL = aC.w > 1.5 && !liegt ? 0.75 + 0.35 * sin(t * 9.0 + id) : 1.0; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: 'uniform sampler2D tA; varying vec2 vUv; varying vec3 vC; varying float vL; void main(){ if (texture2D(tA, vUv).a < 0.5) discard; gl_FragColor = vec4(vC * vL, 1.0); }' }))); TP.tex = tex;
+    }, aus() { TP.m = raus(TP.m, 'treffer'); if (TP.tex) { TP.tex.dispose(); TP.tex = null; } }, takt() { TP.m.material.uniforms.uT.value = uhrT; } });
+
+  // Gras: Büschel aus fünf Halmen auf der Wiese im Innenhof und in den Kübeln des Dachgartens
+  let gras = null;
+  register({ id: 'gras', name: 'Gras im Wind', gruppe: 'Bewegung', kosten: 2, szene: true, text: 'Tausende Halme wiegen sich auf der Wiese im Innenhof und in den Kübeln auf dem Dachgarten. Sie weichen dir aus. Im Winter schaut Schnee dazwischen.', stelle: 'Innenhof', params: { hoehe: [0.3, 2, 1, 'Höhe'], wind: [0, 3, 1, 'Wind'], menge: [0.1, 1, 0.7, 'Menge'] },
+    an() {
+      const r = F.rng32(4242), pos = [], rot = [], n = touchy ? 5000 : 12000, H2 = 2 * FH + 0.5, frei = (x, z) => !(x > 11.6 && z > 50.6 && z < 54.4);
+      while (pos.length / 3 < n) { const x = 9.15 + r() * 6.75, z = 42.1 + r() * 16.7; if (!frei(x, z)) continue; pos.push(x, 0.03, z); rot.push(r() * 6.283, 0.55 + 0.75 * r() * (0.6 + 0.4 * Math.sin(x * 1.3 + z * 0.7)), r(), r()); }
+      const nw = pos.length / 3, kueb = [[34.6, 15.3], [38.9, 15.3], [34.6, 26.5], [38.9, 26.5]]; for (let i = 0; i < 700; i++) { const q = kueb[i % 4]; pos.push(q[0] + (r() - 0.5) * 1.1, H2, q[1] + (r() - 0.5) * 0.8); rot.push(r() * 6.283, 0.7 + r() * 0.8, r(), r() * 0.999); }
+      const ord = Array.from({ length: pos.length / 3 }, (_, i) => i), P3 = [], R4 = []; for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)), t = ord[i]; ord[i] = ord[j]; ord[j] = t; } ord.forEach(i => { P3.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); R4.push(rot[i * 4], rot[i * 4 + 1], rot[i * 4 + 2], rot[i * 4 + 3]); });
+      const bp = [], bi = []; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.4, x = Math.cos(a) * 0.045, z = Math.sin(a) * 0.045, b = bp.length / 3; [[-1, 0], [1, 0], [-0.72, 0.5], [0.72, 0.5], [0, 1]].forEach(q => bp.push(x, q[1], z)); bi.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); }
+      const hb = []; for (let k = 0; k < 5; k++) [-1, 1, -0.72, 0.72, 0].forEach(q => hb.push(q, k)); const g = new THREE.InstancedBufferGeometry(); g.setIndex(bi); g.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(hb, 2)); g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(P3), 3)); g.setAttribute('aR', new THREE.InstancedBufferAttribute(new Float32Array(R4), 4)); g.userData.n = P3.length / 3;
+      const W = F.WXU;
+      gras = rein(new THREE.Mesh(g, smat('gras', 'gras', { side: THREE.DoubleSide, uniforms: Object.assign({ uT: { value: 0 }, uWi: { value: 1 }, uHo: { value: 1 }, uIch: { value: new THREE.Vector3() }, uSnow: W.uSnow, uFogD: W.uFogD, uFogC: W.uFogC, uAmb: { value: new THREE.Color() }, uMitS: { value: 1 } }, sonU),
+        vertexShader: SONNE + `uniform float uT, uWi, uHo, uSnow, uMitS; uniform vec3 uIch, uAmb, uSon, uSD; attribute vec2 aH; attribute vec3 aP; attribute vec4 aR; varying vec3 vC, vL; varying float vD, vH;
+void main(){ float h = position.y, a = aR.x + aH.y * 1.2566, H = 0.24 * aR.y * uHo * (0.75 + 0.5 * fract(aR.z * 7.0 + aH.y * 0.37)) * (1.0 - 0.45 * uSnow); vec2 dir = vec2(cos(a), sin(a)); vec3 p = aP; mat2 R = mat2(cos(aR.x), sin(aR.x), -sin(aR.x), cos(aR.x)); p.xz += R * position.xz;
+  float boe = 0.5 + 0.5 * sin(aP.x * 0.55 + aP.z * 0.35 - uT * 1.7) , zit = sin(uT * (3.1 + aR.z) + aR.w * 6.28 + aP.x * 2.0); vec2 bg = dir * (0.25 + 0.35 * aR.z) + vec2(0.85, 0.45) * uWi * (0.15 + 0.6 * boe * boe + 0.12 * zit);
+  vec2 weg = p.xz - uIch.xz; float n = length(weg); if (abs(uIch.y - aP.y) < 1.2) bg += weg / max(n, 0.05) * 2.2 * smoothstep(0.75, 0.15, n); float l = length(bg); bg *= min(1.0, 1.7 / max(l, 0.001)); l = min(l, 1.7);
+  p.xz += bg * H * h * h * 0.8; p.y += H * h * (1.0 - 0.22 * l * l * h); p.xz += vec2(-dir.y, dir.x) * aH.x * 0.0065 * (1.0 + 0.5 * uHo);
+  vec3 gr = mix(mix(vec3(0.10, 0.17, 0.05), vec3(0.17, 0.22, 0.06), aR.w), mix(vec3(0.36, 0.52, 0.17), vec3(0.55, 0.58, 0.24), aR.z * aR.w), h); vC = mix(gr, vec3(0.80, 0.84, 0.90), uSnow * smoothstep(0.35, 1.0, h) * (0.25 + 0.5 * step(0.5, aR.w)));
+  float s = uMitS > 0.5 ? sonne(p + vec3(0.0, 0.05, 0.0)) : 0.0; vL = uAmb * (0.45 + 0.55 * h) + uSon * s * (0.55 + 0.35 * h) * smoothstep(-0.05, 0.25, uSD.y); vec4 mv = viewMatrix * vec4(p, 1.0); vD = length(mv.xyz); vH = h; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: 'uniform float uFogD; uniform vec3 uFogC; varying vec3 vC, vL; varying float vD, vH; void main(){ gl_FragColor = vec4(mix(vC * vL, uFogC, 1.0 - exp(-uFogD * vD)), 1.0); }' })));
+    }, aus() { gras = raus(gras, 'gras'); },
+    takt() { sonneWerte(); const u = gras.material.uniforms, D = LI.DAY; u.uT.value = uhrT; u.uWi.value = w('gras', 'wind'); u.uHo.value = w('gras', 'hoehe'); u.uIch.value.set(P.x, P.y, P.z); u.uMitS.value = sonU.tSch.value && LI.SH.q !== 'aus' ? 1 : 0; u.uAmb.value.copy(LI.skyU.uHor.value).lerp(LI.skyU.uTop.value, 0.4).multiplyScalar(1.3).addScalar(0.05 * (D.night || 0)); gras.geometry.instanceCount = Math.round(gras.geometry.userData.n * w('gras', 'menge')); gras.visible = Math.hypot(camera.position.x - 22, camera.position.z - 40) < 60; } });
+
+  let fahneAlt = null;
+  register({ id: 'fahne', name: 'Wehende Fahne', gruppe: 'Bewegung', kosten: 1, szene: true, text: 'Die EU-Flagge an der Empore bewegt sich im Luftzug.', stelle: 'Flagge', params: { wind: [0, 3, 1, 'Wind'], tempo: [0.2, 3, 1, 'Tempo'] },
+    an() { const m = L.euFahne; fahneAlt = { g: m.geometry, m: m.material, t: 0 }; m.geometry = new THREE.PlaneGeometry(1.5, 1, 30, 20);
+      m.material = smat('fahne', 'fahne', { side: THREE.DoubleSide, uniforms: { map: { value: fahneAlt.m.map }, uT: { value: 0 }, uWi: { value: 1 } },
+        vertexShader: `uniform float uT, uWi; varying vec2 vUv; varying float vS; float tuch(vec2 q){ float u = 0.5 - q.y; return -uWi * u * (0.10 + 0.075 * sin(q.x * 5.0 - uT * 2.6 + u * 2.0) + 0.045 * sin(q.x * 9.0 + uT * 3.9 - u * 5.0) + 0.05 * sin(uT * 1.1)) - 0.01; }
+void main(){ vUv = uv; vec3 p = position; float z = tuch(p.xy), e = 0.02; vS = (tuch(p.xy + vec2(e, 0.0)) - z) / e * 0.9 + (tuch(p.xy + vec2(0.0, e)) - z) / e * 0.35; p.z += z; p.y += abs(z) * 0.18; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+        fragmentShader: 'uniform sampler2D map; varying vec2 vUv; varying float vS; void main(){ vec3 c = texture2D(map, vUv).rgb; gl_FragColor = vec4(c * clamp(1.0 + vS * 0.75, 0.45, 1.5), 1.0); }' }); },
+    aus() { const m = L.euFahne; if (!fahneAlt) return; m.geometry.dispose(); if (SM.fahne) { SM.fahne.dispose(); delete SM.fahne; } m.geometry = fahneAlt.g; m.material = fahneAlt.m; fahneAlt = null; },
+    takt(dt) { const u = L.euFahne.material.uniforms; u.uT.value += dt * w('fahne', 'tempo'); u.uWi.value = w('fahne', 'wind'); } });
+
+  const drehung = { alt: new THREE.Matrix4(), neu: new THREE.Matrix4(), da: false };
+  register({ id: 'bewegung', name: 'Bewegungsunschärfe', gruppe: 'Kamera', kosten: 2, text: 'Verwischt das Bild nur beim schnellen Umsehen, nicht beim Gehen. Lieber schwach lassen, zu viel macht schwindelig.', stelle: 'Flur, schnell umsehen', params: { staerke: [0, 1, 0.35, 'Stärke'] }, an() { drehung.da = false; }, aus() { weg(k => k === 'bewegung'); } });
+
+  const STRM_FS = TIEFE + `uniform vec3 uSV, uFar; uniform mat4 uCam; uniform vec4 uDach; void main(){ float r = roh(vUv); vec3 v = pos(vUv); float offen = step(0.99999, r); vec3 W = (uCam * vec4(v, 1.0)).xyz; if (W.y > uDach.w && W.x > uDach.x && W.x < uDach.y && W.z > uDach.z) offen = 0.8;
+  float s = max(dot(normalize(v), uSV), 0.0); gl_FragColor = vec4(uFar * offen * (0.10 * pow(s, 6.0) + 0.5 * pow(s, 40.0) + 1.0 * pow(s, 220.0)), 1.0); }`;
+  const STRR_FS = `uniform vec2 uPos, uTx; uniform float uLen; void main(){ vec2 d = (uPos - vUv) * uLen / float(N); float j = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); vec2 q = vUv + d * j; vec3 s = vec3(0.0); float a = 1.0, g = 0.0; for (int i = 0; i < N; i++) { s += texture2D(tDiffuse, clamp(q, 0.0, 1.0)).rgb * a; g += a; a *= 0.965; q += d; } gl_FragColor = vec4(s / g, 1.0); }`;
+  const PLUS_FS = 'uniform sampler2D tPlus; uniform float uK; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb, p = texture2D(tPlus, vUv).rgb * uK; gl_FragColor = vec4(c + p * (1.0 - 0.45 * clamp(c, 0.0, 1.0)), 1.0); }';
+  const VOL_FS = TIEFE + SONNE + `uniform mat4 uCam; uniform vec3 uSon, uSD, uHaze; uniform vec4 uV; uniform float uT;
+void main(){ vec2 M = vUv + 0.25 * uTexel; vec3 v = pos(M), W = (uCam * vec4(v, 1.0)).xyz, C = uCam[3].xyz, R = W - C; float D = length(R); R /= D; if (roh(M) > 0.99999) D = uV.z; D = min(D, uV.z);
+  float j = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))), c = dot(R, uSD), g = 0.45, ph = 0.25 + 0.75 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.42, tr = 1.0, dt = D / float(N); vec3 s = vec3(0.0);
+  for (int i = 0; i < N; i++) { vec3 p = C + R * (float(i) + j) * dt; float n = 0.8 + 0.35 * sin(p.x * 0.9 + uT * 0.21 + sin(p.z * 0.7 - uT * 0.13)) * sin(p.y * 1.1 - uT * 0.16 + p.z * 0.4), d = uV.x * n; float a = 1.0 - exp(-d * dt); s += tr * a * (uSon * sonne(p) * ph * uV.y + uHaze); tr *= 1.0 - a; }
+  s = 0.62 * (1.0 - exp(-s / 0.62)); gl_FragColor = vec4(s, tr); }`;   // weiche Obergrenze, sonst überstrahlt das Gegenlicht alles
+  const VOLB_FS = TIEFE + `uniform vec2 uDir; void main(){ vec2 h = 0.25 * uTexel; float z = tiefe(vUv + h), g = 0.2; vec4 s = texture2D(tDiffuse, vUv) * 0.2; for (int i = 1; i <= 4; i++) for (int k = -1; k <= 1; k += 2) { vec2 q = vUv + uDir * float(i * k); float w = (0.2 - 0.03 * float(i)) * max(0.0, 1.0 - abs(tiefe(q + h) - z) / (0.15 + 0.06 * z)); s += texture2D(tDiffuse, q) * w; g += w; } gl_FragColor = s / g; }`;
+  const VOLE_FS = TIEFE + `uniform sampler2D tPlus; void main(){ float z = tiefe(vUv), g = 0.0001; vec4 s = vec4(0.0); for (int i = 0; i < 4; i++) { vec2 q = vUv + (vec2(i < 2 ? -0.5 : 0.5, i == 0 || i == 2 ? -0.5 : 0.5)) * 2.0 * uTexel; float w = 1.0 / (0.02 + abs(tiefe(q) - z) / z); s += texture2D(tPlus, q) * w; g += w; } s /= g; gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb * s.a + s.rgb, 1.0); }`;
+  const BEW_FS = `uniform mat4 uDreh; uniform vec4 uPr; uniform float uSt; void main(){ vec3 d = vec3((vUv * 2.0 - 1.0) * uPr.xy, -1.0), e = mat3(uDreh) * d; vec2 v = (e.z < -0.05 ? (e.xy / -e.z / uPr.xy * 0.5 + 0.5) - vUv : vec2(0.0)) * uSt; float l = length(v); v *= min(1.0, 0.05 / max(l, 1e-5));
+  float j = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); vec3 s = vec3(0.0); for (int i = 0; i < N; i++) s += texture2D(tDiffuse, clamp(vUv + v * ((float(i) + j) / float(N) - 0.5), 0.0, 1.0)).rgb; gl_FragColor = vec4(s / float(N), 1.0); }`;
+  const _sv = new THREE.Vector3(), _sp = new THREE.Vector3(), _m4 = new THREE.Matrix4();
+  // gibt true zurück, wenn nach z gezeichnet wurde
+  const S2 = {
+    volumen(l, z, b, h) { if (!sonU.tSch.value) return false; const V = Object.assign({ uCam: { value: null }, uHaze: { value: new THREE.Color() }, uV: { value: new THREE.Vector4() }, uT: { value: 0 } }, kernU, sonU), m = mat('vol', 'volumen', VOL_FS, V, { N: touchy ? 14 : 28 }), u = m.uniforms;
+      u.uCam.value = camera.matrixWorld; u.uT.value = uhrT; u.uV.value.set(0.015 * w('volumen', 'dichte'), 5.5 * w('volumen', 'licht'), 36, 0); u.uHaze.value.copy(LI.skyU.uHor.value).multiplyScalar(0.24); mal(m, T.h1);
+      const k = mat('vol-weich', 'volumen', VOLB_FS, Object.assign({ uDir: { value: new THREE.Vector2() } }, kernU)); k.uniforms.tDiffuse.value = T.h1.texture; k.uniforms.uDir.value.set(2 / b, 0); mal(k, T.h2); k.uniforms.tDiffuse.value = T.h2.texture; k.uniforms.uDir.value.set(0, 2 / h); mal(k, T.h1);
+      const e = mat('vol-ende', 'volumen', VOLE_FS, Object.assign({ tPlus: { value: null } }, kernU)); e.uniforms.tDiffuse.value = l.texture; e.uniforms.tPlus.value = T.h1.texture; mal(e, z); return true; },
+    strahlen(l, z) { _sv.copy(sonU.uSD.value).transformDirection(camera.matrixWorldInverse); if (_sv.z > -0.12) return false; _sp.copy(_sv).applyMatrix4(camera.projectionMatrix); const px = _sp.x * 0.5 + 0.5, py = _sp.y * 0.5 + 0.5, rand = clamp((-_sv.z - 0.12) * 3, 0, 1) * clamp(2.1 - Math.max(Math.abs(_sp.x), Math.abs(_sp.y)), 0, 1); if (rand <= 0) return false;
+      const a = mat('strahl', 'strahlen', STRM_FS, Object.assign({ uSV: { value: new THREE.Vector3() }, uFar: { value: new THREE.Color() }, uCam: { value: null }, uDach: { value: new THREE.Vector4() } }, kernU)), V = L.VOID; a.uniforms.uSV.value.copy(_sv); a.uniforms.uFar.value.copy(LI.skyU.uSunCol.value).multiplyScalar(Math.min(1.2, LI.sun.intensity * 1.6)); a.uniforms.uCam.value = camera.matrixWorld; a.uniforms.uDach.value.set(V.x0, V.x1, V.z0, 4 * FH - 0.12); mal(a, T.h1);
+      const r = mat('strahl-zug', 'strahlen', STRR_FS, { uPos: { value: new THREE.Vector2() }, uTx: { value: new THREE.Vector2() }, uLen: { value: 1 } }, { N: touchy ? 20 : 32 }); r.uniforms.tDiffuse.value = T.h1.texture; r.uniforms.uPos.value.set(px, py); r.uniforms.uLen.value = w('strahlen', 'laenge'); mal(r, T.h2); r.uniforms.tDiffuse.value = T.h2.texture; r.uniforms.uLen.value = 0.12 * w('strahlen', 'laenge'); mal(r, T.h1);
+      const e = mat('strahl-ende', 'strahlen', PLUS_FS, { tPlus: { value: null }, uK: { value: 1 } }); e.uniforms.tDiffuse.value = l.texture; e.uniforms.tPlus.value = T.h1.texture; e.uniforms.uK.value = 1.7 * w('strahlen', 'staerke') * rand; mal(e, z); return true; },
+    bewegung(l, z, b, h, dt) { const t = Math.tan(camera.fov * Math.PI / 360); drehung.neu.extractRotation(camera.matrixWorld); if (!drehung.da) { drehung.alt.copy(drehung.neu); drehung.da = true; }
+      _m4.copy(drehung.alt).transpose().multiply(drehung.neu); const win = Math.acos(clamp((_m4.elements[0] + _m4.elements[5] + _m4.elements[10] - 1) / 2, -1, 1)); drehung.alt.copy(drehung.neu); if (win < 0.0006 || win > 0.9) return false;
+      const m = mat('bewegung', 'bewegung', BEW_FS, { uDreh: { value: new THREE.Matrix4() }, uPr: { value: new THREE.Vector4() }, uSt: { value: 0 } }, { N: touchy ? 7 : 12 }); m.uniforms.tDiffuse.value = l.texture; m.uniforms.uDreh.value.copy(_m4); m.uniforms.uPr.value.set(t * camera.aspect, t, 0, 0); m.uniforms.uSt.value = w('bewegung', 'staerke') * clamp(0.0167 / Math.max(dt, 0.004), 0.3, 2.5) * 1.4; mal(m, z); return true; }
+  };
+
+  // drittes Feld: gewünschtes Wetter und Uhrzeit (setzt LAB.umgebung, „Alles aus“ nimmt es zurück)
   const VOREIN = {
     aus: ['Aus', {}],
     guenstig: ['Günstig', { glatt: { art: 'fxaa' }, nebel: { dichte: 0.5, boden: 0.2 }, film: { vignette: 0.3, korn: 0.3 } }],
     stimmung: ['Stimmungsvoll', { ao: { staerke: 0.9, radius: 0.5 }, nebel: { dichte: 0.5, boden: 0.3 }, schaerfe: { staerke: 0.6, groesse: 0.8 }, bloom: { bloom: 1.8, farbe: 1.12, kontrast: 1.06 }, film: { vignette: 0.5, korn: 0.35 } }],
+    sonne: ['Sonnentag', { weich: { staerke: 1 }, volumen: { dichte: 0.7, licht: 0.8 }, staub: { menge: 0.5, groesse: 1 }, himmel: { wolken: 0.42, tempo: 1, glut: 1 }, gras: {}, fahne: {} }, ['klar', 'mittag']],
+    voll: ['Volles Programm', { ao: { staerke: 0.9, radius: 0.5 }, weich: { staerke: 1 }, kaskade: {}, strahlen: { staerke: 0.5 }, volumen: { dichte: 0.6, licht: 0.6 }, staub: { menge: 0.7 }, himmel: { wolken: 0.45, tempo: 1, glut: 1.2 }, treffer: { art: 'mix', menge: 50 }, gras: { menge: 1 }, fahne: {}, bloom: { bloom: 1, farbe: 1.08, kontrast: 1.04 }, schaerfe: { staerke: 0.4, groesse: 0.7 }, bewegung: { staerke: 0.3 }, film: { vignette: 0.35, korn: 0.25 } }, ['klar', 'abend']],
     retro: ['Retro', { pixel: { zeilen: 240 }, palette: { farben: 's32', raster: 1 }, roehre: { woelbung: 0.5, zeilen: 0.55, saum: 0.6 } }]
   };
   // plan = { id: { Regler: Wert } }: genau diese Effekte an, alle anderen aus. Nicht genannte Regler gehen auf ihren Startwert
   function lade(plan) { E.forEach(e => { if (e.on && !plan[e.id]) schalte(e.id, false); }); for (const id in plan) { const e = by[id]; if (!e) continue; for (const k in e.params) setze(id, k, plan[id][k] !== undefined ? plan[id][k] : Array.isArray(e.params[k]) ? e.params[k][2] : e.params[k].start); schalte(id, true); } messNeu(); }
   const stand = () => E.filter(e => e.on).reduce((o, e) => { o[e.id] = Object.assign({}, e.wert); return o; }, {});
-  function setVorher(v) { if (vorher === v || !aktiv()) return; vorher = v; if (v) { if (T) { freiZiele(); key = ''; if (FX.composer) FX.composer.setSize(window.innerWidth, window.innerHeight); } schilder(false); if (an('bloom') && fxVor === false) setFX(false); } else if (an('bloom') && !FX.on) setFX(true); messNeu(); }
+  function setVorher(v) { if (vorher === v || !aktiv()) return; vorher = v; if (v) { if (T) { freiZiele(); key = ''; if (FX.composer) FX.composer.setSize(window.innerWidth, window.innerHeight); } schilder(false); if (an('bloom') && fxVor === false) setFX(false); } else if (an('bloom') && !FX.on) setFX(true); drehung.da = false; E.forEach(e => { if (e.on && e.szene) try { if (v) e.aus(); else e.an(); } catch (x) { stoerung(e, x); } }); messNeu(); }
   function fxWahl(v) { if (!an('bloom')) return false; fxVor = v; return true; }   // „Effekte“ in den Spiel-Einstellungen geändert, während das Labor Bloom steuert
 
   /* ---------- Messwerte ---------- */
@@ -8874,6 +9106,7 @@ void main(){
   function messNeu() { M.n = M.t = M.cpu = M.gpu = M.gn = 0; M.frisch = 0; }
   function messStart() { if (!LABO.offen) return; M.c0 = performance.now(); const gl = renderer.getContext(); if (M.ext && M.q.length < 4) { M.lauf = gl.createQuery(); gl.beginQuery(M.ext.TIME_ELAPSED_EXT, M.lauf); } }
   function messEnde(raw) {
+    nachher();
     const gl = renderer.getContext(); if (M.lauf) { gl.endQuery(M.ext.TIME_ELAPSED_EXT); M.q.push(M.lauf); M.lauf = null; } if (!LABO.offen) return;
     while (M.q.length && gl.getQueryParameter(M.q[0], gl.QUERY_RESULT_AVAILABLE)) { const q = M.q.shift(); if (!gl.getParameter(M.ext.GPU_DISJOINT_EXT)) { M.gpu += gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; M.gn++; } gl.deleteQuery(q); }
     if (raw <= 0 || raw > 1000) return; M.n++; M.t += raw; M.cpu += performance.now() - M.c0; if (M.t < 700) return;
@@ -8882,32 +9115,38 @@ void main(){
     if (M.frisch++ > 0 && (vorher || !aktiv())) M.vor = M.txt;   // erste Messung nach dem Umschalten enthält das Übersetzen der Shader
     M.n = M.t = M.cpu = M.gpu = M.gn = 0; $('labWerte').textContent = (vorher ? 'VORHER · ' : '') + M.txt;
   }
-  const API = { E, by, register, schalte, setze, aktiv, zeichnet, render, lade, stand, setVorher, fxWahl, VOREIN, verfuegbar, messStart, messEnde, messNeu, M, half, resize() { key = ''; }, get vorher() { return vorher; }, get T() { return T; }, mats };
+  const API = { E, by, register, schalte, setze, aktiv, zeichnet, render, lade, stand, setVorher, fxWahl, VOREIN, verfuegbar, messStart, messEnde, messNeu, M, half, resize() { key = ''; }, takt, treffer, SM, sonU, get vorher() { return vorher; }, get T() { return T; }, mats };
   return API;
 })();
 
 /* ---------- Grafik-Labor: Bedienung ---------- */
 const LAB = (() => {
-  const el = $('lab'), inh = $('labInhalt'); let gebaut = false, wo = '';
+  const el = $('lab'), inh = $('labInhalt'); const GR = { Licht: true }; let gebaut = false, wo = '';
   // Teststellen: [x, z, Etage, Blickrichtung, Neigung]
-  const ORTE = { atrium: ['Atrium', 8.6, 22.5, 0, 0, 0.04], aula: ['Aula', 29.2, 21, 0, 0, 0], cafe: ['Cafeteria', 34.6, 31.4, 0, 3.2, -0.04], brunnen: ['Brunnen', 15.5, 47.6, 0, 0.95, -0.06], werk: ['Werkstatt', 10, 60, 0, 0.42, -0.1], klasse: ['Klassenraum', 47.7, 43.2, 1, 0.72, -0.16], flur: ['Flur', 14, 10, 2, 0, -0.02], aussen: ['Draußen', -13, -12, 0, 0.85, 0.05] };
+  const ORTE = { atrium: ['Atrium', 8.6, 22.5, 0, 0, 0.04], aula: ['Aula', 29.2, 21, 0, 0, 0], cafe: ['Cafeteria', 34.6, 31.4, 0, 3.2, -0.04], brunnen: ['Brunnen', 15.5, 47.6, 0, 0.95, -0.06], werk: ['Werkstatt', 10, 60, 0, 0.42, -0.1], klasse: ['Klassenraum', 47.7, 43.2, 1, 0.72, -0.16], flur: ['Flur', 14, 10, 2, 0, -0.02], hof: ['Innenhof', 18.6, 42.8, 0, 2.25, -0.16], flagge: ['Flagge', 23.2, 21.2, 0, 0.2, 0.84], strahl: ['Lichtbahn', 10.5, 10.6, 2, 0.75, 0.05], sued: ['Sonnenseite', 66, 90, 0, -2.2, 0.06], licht: ['Gegenlicht', 0, 0, 0, 0, 0], aussen: ['Draußen', -13, -12, 0, 0.85, 0.05] };
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   const knopf = (x, fn, c) => { const b = mk('button', c || 'lb', x); b.type = 'button'; b.addEventListener('click', fn); return b; };
-  function geh(k) { const o = ORTE[k]; wo = o[0]; P.x = o[1]; P.z = o[2]; P.f = o[3]; P.y = P.base = o[3] * FH; P.yaw = o[4]; P.pitch = o[5]; P.fl = null; P.vx = P.vz = 0; P.vy = 0; P.air = false; P.jump = 0; P.wet = false; FXLAB.messNeu(); }
-  function uhr(m) { setLight(m); if (m !== 'cycle') LI.DAY.hour = LI.DAY.target; captureEnv(); FXLAB.messNeu(); zeichne(); }
+  const UMG = { l: null, w: null };   // ursprüngliche Uhrzeit und Wetterwahl, bis „Alles aus“
+  const sonneDa = () => LI.sun.intensity > 0.3 && (LI.DAY.el || 0) > 2;
+  function wetter(m) { if (UMG.w === null) UMG.w = WX.ST.mode; WX.set(m, true); LI.applyDay(); captureEnv(); drawOpts(); FXLAB.messNeu(); zeichne(); }
+  function umgebung(u) { if (u) { wetter(u[0]); uhr(u[1]); } else { if (UMG.w !== null) { WX.set(UMG.w, true); UMG.w = null; } if (UMG.l !== null) { LI.setDayMode(UMG.l); if (UMG.l !== 'cycle') LI.DAY.hour = LI.DAY.target; UMG.l = null; } LI.applyDay(); captureEnv(); drawOpts(); } }
+  function geh(k) { const o = ORTE[k].slice();
+    if (k === 'licht') { const d = LI.skyU.uSun.value, s = (LI.DAY.el || 0) > 0 ? d : LI.skyU.uMoon.value, a = Math.atan2(s.z, s.x), h = Math.asin(s.y), e = clamp(2.5 / Math.tan(Math.max(h, 0.05)), 4.5, 10), q = h > 0.35 ? 2.7 : 0; o[1] = 8.3 - Math.cos(a) * e - Math.sin(a) * q; o[2] = 88.3 - Math.sin(a) * e + Math.cos(a) * q; o[4] = a; o[5] = clamp(h * 0.85, 0.05, 0.9); }
+    wo = o[0]; P.x = o[1]; P.z = o[2]; P.f = o[3]; P.y = P.base = o[3] * FH; P.yaw = o[4]; P.pitch = o[5]; P.fl = null; P.vx = P.vz = 0; P.vy = 0; P.air = false; P.jump = 0; P.wet = false; FXLAB.messNeu(); }
+  function uhr(m) { if (UMG.l === null) UMG.l = LI.DAY.mode; LI.setDayMode(m); drawOpts(); if (m !== 'cycle') LI.DAY.hour = LI.DAY.target; captureEnv(); FXLAB.messNeu(); zeichne(); }
   const zahl = (v, p) => p[5] && v <= p[0] ? p[5] : (p[1] - p[0] > 50 ? Math.round(v) : v.toFixed(p[1] >= 10 ? 1 : 2).replace('.', ',')) + (p[4] ? ' ' + p[4] : '');
   function reihe(titel, kinder) { const d = mk('div', 'lr'); d.appendChild(mk('span', 'lt', titel)); const g = mk('div', 'lg'); kinder.forEach(k => g.appendChild(k)); d.appendChild(g); return d; }
   function zeichne() {
     if (el.hidden) return; const oben = inh.scrollTop; inh.innerHTML = '';
     const nach = fn => () => { fn(); merke(); zeichne(); }, V = FXLAB.VOREIN;
-    const vr = Object.keys(V).map(k => knopf(k === 'aus' ? 'Alles aus' : V[k][0], nach(() => FXLAB.lade(V[k][1]))));
+    const vr = Object.keys(V).map(k => knopf(k === 'aus' ? 'Alles aus' : V[k][0], nach(() => { FXLAB.lade(V[k][1]); if (k === 'aus') umgebung(null); else if (V[k][2]) umgebung(V[k][2]); })));
     let alt = null; try { alt = JSON.parse(store.get('labor')); } catch (x) { /* nichts gespeichert */ } if (alt && Object.keys(alt).length && !FXLAB.aktiv()) vr.push(knopf('Letzte Auswahl', nach(() => FXLAB.lade(alt))));
     inh.appendChild(reihe('Vorgabe', vr));
     inh.appendChild(reihe('Ort', Object.keys(ORTE).map(k => knopf(ORTE[k][0], () => geh(k)))));
     inh.appendChild(reihe('Uhrzeit', Object.keys(LI.DAY.names).map(k => { const b = knopf(LI.DAY.names[k], () => uhr(k)); b.setAttribute('aria-pressed', LI.DAY.mode === k); return b; })));
-    let gr = '';
-    FXLAB.E.forEach(e => {
-      if (e.gruppe !== gr) { gr = e.gruppe; inh.appendChild(mk('h3', '', gr)); }
+    inh.appendChild(reihe('Wetter', Object.keys(WX.N).map(k => { const b = knopf(WX.N[k], () => wetter(k)); b.setAttribute('aria-pressed', WX.ST.mode === k); return b; })));
+    if (!sonneDa() && FXLAB.E.some(e => e.on && e.sonne)) { const d = mk('div', 'lh'); d.appendChild(mk('span', '', 'Gerade scheint keine Sonne. Einige deiner Effekte sieht man nur mit ihr.')); d.appendChild(knopf('Sonne an', () => umgebung(['klar', 'mittag']))); inh.appendChild(d); }
+    ['Licht', 'Atmosphäre', 'Bewegung', 'Kamera', 'Stil'].forEach(gr => { const alle = FXLAB.E.filter(e => e.gruppe === gr), n = alle.filter(e => e.on).length, zu = !GR[gr], h = mk('button', 'lgr', gr + ' (' + (n ? n + ' von ' : '') + alle.length + ')'); h.type = 'button'; h.dataset.gr = gr; h.setAttribute('aria-expanded', !zu); h.addEventListener('click', () => { GR[gr] = zu; zeichne(); }); inh.appendChild(h); if (!zu) alle.forEach(e => {
       const f = e.fehler || FXLAB.verfuegbar(e), c = mk('div', 'lk' + (e.on ? ' an' : '') + (f ? ' weg' : '')), s = mk('button', 'ls'); s.type = 'button'; s.setAttribute('role', 'switch'); s.setAttribute('aria-checked', e.on); s.disabled = !!f; s.dataset.fx = e.id;
       s.appendChild(mk('i')); s.appendChild(mk('b', '', e.name)); const k = mk('span', 'kost', '●'.repeat(e.kosten) + '○'.repeat(3 - e.kosten)); k.title = 'Kosten: ' + ['günstig', 'mittel', 'teuer'][e.kosten - 1]; k.setAttribute('aria-label', k.title); s.appendChild(k);
       s.addEventListener('click', nach(() => FXLAB.schalte(e.id, !e.on))); c.appendChild(s); c.appendChild(mk('p', '', f ? 'Nicht verfügbar: ' + f : e.text + (e.on ? '' : ' Teststelle: ' + e.stelle + '.')));
@@ -8918,8 +9157,9 @@ const LAB = (() => {
           r.addEventListener('input', () => { FXLAB.setze(e.id, q, r.value); o.textContent = zahl(e.wert[q], p); }); r.addEventListener('change', () => { merke(); FXLAB.messNeu(); r.blur(); }); l.appendChild(mk('span', '', p[3])); l.appendChild(r); l.appendChild(o); c.appendChild(l);
         } else { const g = reihe(p.name, p.wahl.map(v => { const b = knopf(v[1], nach(() => FXLAB.setze(e.id, q, v[0]))); b.setAttribute('aria-pressed', e.wert[q] === v[0]); return b; })); g.classList.add('eng'); c.appendChild(g); }
       });
+      if (e.on && e.knopf) c.appendChild(knopf(e.knopf[0], e.knopf[1], 'lb lk1'));
       inh.appendChild(c);
-    });
+    }); });
     inh.scrollTop = oben; $('labVor').disabled = !FXLAB.aktiv(); $('labName').textContent = 'Labor' + (FXLAB.aktiv() ? ' (' + FXLAB.E.filter(e => e.on).length + ')' : '');
   }
   function merke() { const s = FXLAB.stand(); if (Object.keys(s).length) store.set('labor', JSON.stringify(s)); }
@@ -8945,7 +9185,7 @@ const LAB = (() => {
   $('labZu').addEventListener('click', zu); $('labKlein').addEventListener('click', () => klein(!el.classList.contains('klein'))); $('labKopie').addEventListener('click', kopiere);
   { const v = $('labVor'), on = e => { if (e.type === 'keydown' && !/^(Space|Enter)$/.test(e.code)) return; e.preventDefault(); if (e.pointerId !== undefined) try { v.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } v.classList.add('on'); FXLAB.setVorher(true); }, off = () => { v.classList.remove('on'); FXLAB.setVorher(false); };
     v.addEventListener('pointerdown', on); v.addEventListener('keydown', on); ['pointerup', 'pointercancel', 'lostpointercapture', 'keyup', 'blur'].forEach(t => v.addEventListener(t, off)); v.addEventListener('contextmenu', e => e.preventDefault()); }
-  return { auf, zu, zeichne, geh, uhr, bericht, ORTE, klein };
+  return { auf, zu, zeichne, geh, uhr, wetter, umgebung, bericht, ORTE, klein, GR };
 })();
 
 /* ---------- Automatische Grafikanpassung ---------- */
@@ -9078,7 +9318,7 @@ renderer.info.autoReset = false;
 function frame(ts) {
   const raw = ts - (last || ts), rdt = Math.min(0.05, raw / 1000); last = ts;
   const dt = simulate(rdt, ts);
-  updateFX(); autoQuality(ts);
+  updateFX(); autoQuality(ts); FXLAB.takt(dt);
   renderer.info.reset();
   FXLAB.messStart();
   if (FXLAB.zeichnet()) FXLAB.render(dt); else if (FX.on) FX.composer.render(dt); else renderer.render(scene, camera);
