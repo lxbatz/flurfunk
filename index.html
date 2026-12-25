@@ -234,6 +234,7 @@ body.rg .hud.top-left .stat:not(.clock), body.rg #cross, body.rg #miss, body.rg 
 #lab .ls[aria-checked="true"] i { background: var(--accent); } #lab .ls[aria-checked="true"] i::after { transform: translateX(16px); } #lab .kost { color: var(--oak); font-size: 11px; letter-spacing: 1px; }
 #lab .lz { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 6px; font-size: 13px; } #lab .lz input { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 28px; margin: 0; accent-color: var(--accent); touch-action: pan-y; } #lab .lz output { text-align: right; font-variant-numeric: tabular-nums; color: #dcd9d2; }
 #labFuss { display: grid; gap: 8px; } #labText { width: 100%; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: #0f1115; color: #e8e6e0; border: 1px solid var(--line); border-radius: 6px; user-select: text; -webkit-user-select: text; } #labText[hidden] { display: none; }
+#lab .lf { flex: 1; min-width: 0; width: 100%; min-height: 34px; padding: 6px 8px; font: 16px/1.35 var(--font-body, sans-serif); background: #0f1115; color: #e8e6e0; border: 1px solid var(--line); border-radius: 6px; user-select: text; -webkit-user-select: text; } #lab textarea.lf { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; } #lab .lh.lv { flex-direction: column; align-items: stretch; } #lab .lv span { overflow-wrap: anywhere; } #lab textarea.lf:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 #lab .opts { padding: 4px 10px 12px; } #lab .opts > div { grid-template-columns: 1fr; gap: 4px; }
 #lab.klein { bottom: auto; } #lab.klein #labInhalt, #lab.klein #labFuss { display: none; }
 body.lab .hud, body.lab #toast, body.lab #words, body.lab #throw, body.lab #hop, body.lab #wordBtn, body.lab #pauseBtn, body.lab #labBtn, body.lab #egghint, body.menu #labBtn { visibility: hidden !important; }
@@ -7681,7 +7682,7 @@ function begin(free) {
   S.mode = 'play'; lockedBefore = false; reqLock();
   try { canvasEl.focus({ preventScroll: true }); } catch (e) { /* egal */ }
   if (RUNDGANG) toast('Willkommen am Max Born Berufskolleg', 'Schau dich in Ruhe im Haus um', 3000); else toast('Los geht\'s', touchy ? 'WORT antippen wechselt das Wort, gedrückt halten öffnet das Wortrad' : 'Wähle ein Wort und wirf es auf eine Lehrkraft', touchy ? 4000 : 2200);
-  gong('start');
+  gong('start'); LAB.EIG.start();
 }
 function pause() { if (S.mode !== 'play' || LABO.offen) return; closeWheel(false); S.mode = 'pause'; show('ovPause', true); relLock(); }
 function resume() { if (S.mode !== 'pause') return; { const lk = $('egglink'); if (lk) lk.classList.remove('on'); } show('ovPause', false); S.mode = 'play'; reqLock(); try { canvasEl.focus({ preventScroll: true }); } catch (e) { /* egal */ } }
@@ -9035,7 +9036,7 @@ const FXLAB = (() => {
     e.on = soll; try { if (soll) { if (e.an) e.an(); } else if (e.aus) e.aus(); } catch (x) { stoerung(e, x); }
     pruefen = 3; key = ''; messNeu(); if (!nachbild()) freigeben();
   }
-  function setze(id, k, v) { const e = by[id]; if (!e || !(k in e.wert)) return; const p = e.params[k]; e.wert[k] = Array.isArray(p) ? clamp(+v, p[0], p[1]) : (p.wahl.some(q => q[0] === v) ? v : p.start); if (!Array.isArray(p)) { key = ''; pruefen = 3; } if (e.on && e.setze && !vorher) try { e.setze(k); } catch (x) { stoerung(e, x); } }
+  function setze(id, k, v) { const e = by[id]; if (!e || !(k in e.wert)) return; const p = e.params[k]; e.wert[k] = Array.isArray(p) ? (Number.isFinite(+v) ? clamp(+v, p[0], p[1]) : p[2]) : (p.wahl.some(q => q[0] === v) ? v : p.start); if (!Array.isArray(p)) { key = ''; pruefen = 3; } if (e.on && e.setze && !vorher) try { e.setze(k); } catch (x) { stoerung(e, x); } }
   const aktiv = () => E.some(e => e.on), nachbild = () => E.some(e => e.on && !e.szene);   // nachbild: braucht die Bildkette, reine Szenen-Effekte nicht
   function takt(dt) { if (vorher || !aktiv()) return; uhrT += dt; E.forEach(e => { if (e.on && e.takt) try { e.takt(dt); } catch (x) { stoerung(e, x); } }); }
   const zeichnet = () => { const z = !vorher && nachbild(); if (!z && FX.grade) FX.grade.uniforms.uCon.value = BLACK; LABO.h = z && an('pixel') ? innen(renderer.getDrawingBufferSize(OUT))[1] : 0; return z; };
@@ -9327,7 +9328,7 @@ float sonne(vec3 w){ vec3 c = (uSM * vec4(w, 1.0)).xyz; vec2 q = c.xy - 0.5; flo
   if (uStaf > 0.5) { float k = m < 0.075 ? 0.0 : m < 0.27 ? 1.0 : 2.0; uv = q * (k < 0.5 ? 12.96 : k < 1.5 ? 3.6 : 1.0) + 0.5; uv.x = (uv.x + k) / 3.0; }
   return step(c.z - 0.0006, dot(texture2D(tSch, uv), vec4(255.0 / 256.0 / 16777216.0, 255.0 / 256.0 / 65536.0, 255.0 / 256.0 / 256.0, 255.0 / 256.0))); }
 `;
-  const sonU = { tSch: { value: null }, uSM: { value: null }, uStaf: { value: 0 }, uSon: { value: new THREE.Color() }, uSD: { value: new THREE.Vector3() } };
+  const sonU = { tSch: { value: null }, uSM: { value: LI.sun.shadow.matrix }, uStaf: { value: 0 }, uSon: { value: new THREE.Color() }, uSD: { value: new THREE.Vector3() } };
   function sonneWerte() { const s = LI.sun, m = s.shadow.map; sonU.tSch.value = m ? m.texture : null; sonU.uSM.value = s.shadow.matrix; sonU.uStaf.value = SW.ka ? 1 : 0; sonU.uSon.value.copy(s.color).multiplyScalar(s.intensity); sonU.uSD.value.copy(s.position).sub(s.target.position).normalize(); }
   const ohneSchatten = { q: null }, brauchtSchatten = v => { if (v && LI.SH.q === 'aus') { ohneSchatten.q = 'aus'; LI.setShadows('niedrig'); } else if (!v && ohneSchatten.q && !an('volumen') && !an('staub') && !an('weich') && !an('kaskade')) { if (LI.SH.q === 'niedrig') LI.setShadows('aus'); ohneSchatten.q = null; } };
 
@@ -9752,9 +9753,10 @@ void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = c; if (c.a > 9e3)
     const e = mat('gi-ende', 'ssgi', GIE_FS, Object.assign({ tPlus: { value: null }, uK: { value: 1 }, uNur: { value: 0 } }, kernU)); e.uniforms.tDiffuse.value = l.texture; e.uniforms.tPlus.value = T.g4.texture; e.uniforms.uK.value = w('ssgi', 'staerke'); e.uniforms.uNur.value = w('ssgi', 'ansicht') === 'nur' ? 1 : 0; mal(e, z); return true; } });
   register({ id: 'ssgi', name: 'Indirektes Licht live (SSGI)', gruppe: 'Licht', kosten: 3, verfuegbar: () => half || 'braucht Zwischenbilder mit feineren Farben', text: 'Farben strahlen aufeinander ab: Eine rote Lehne färbt den Tisch, ein blauer Pulli die Wand daneben. Klappt auch bei allem, was sich bewegt, aber nur mit dem, was gerade im Bild ist.', stelle: 'Lichtbahn', params: { staerke: [0, 8, 3, 'Stärke'], farbe: [0, 2, 1.3, 'Farbe'], weite: [0.5, 8, 4, 'Reichweite', 'm'], ansicht: { name: 'Ansicht', wahl: [['bild', 'Im Bild'], ['nur', 'Nur das neue Licht']], start: 'bild' } }, aus() { weg(k => k.startsWith('gi')); if (T) ['g0', 'g1', 'g2', 'g3', 'g4'].forEach(k => { if (T[k]) { T[k].dispose(); T[k] = null; } }); } });
 
-  // drittes Feld: gewünschtes Wetter und Uhrzeit (setzt LAB.umgebung, „Alles aus“ nimmt es zurück)
+  // drittes Feld: gewünschtes Wetter, Uhrzeit und (wenn genannt) Jahreszeit (setzt LAB.umgebung, „Alles aus“ nimmt es zurück)
   const VOREIN = {
     aus: ['Aus', {}],
+    liebling: ['Lieblingsmischung', { ao: { art: 'sao', staerke: 0.36, radius: 0.54 }, weich: { staerke: 1 }, kaskade: { weite: 130 }, strahlen: { staerke: 0.02, laenge: 0.49 }, staub: { menge: 0.5, groesse: 1 }, himmel: { wolken: 0.45, tempo: 1, glut: 1 }, gras: { hoehe: 1.81, wind: 1.32, menge: 0.99 }, fahne: { wind: 1, tempo: 1 }, bake: { kontrast: 1.5, farbe: 1.6 }, sonden: { richtung: 2, hell: 1.5, farbe: 1.8 }, flaeche: { staerke: 1.8 }, relief: { staerke: 1.54 }, parallax: { tiefe: 1.67 }, wasser: { wellen: 1, truebung: 0.73, spiegel: 1.24 }, spiegel: { staerke: 0.49, weich: 0.46, relief: 0.56 }, ssr: { staerke: 0.9, weite: 12, weich: 0.35 }, ssgi: { staerke: 3, farbe: 0.52, weite: 4 } }, ['klar', 'mittag', 'sommer']],
     guenstig: ['Günstig', { glatt: { art: 'fxaa' }, nebel: { dichte: 0.5, boden: 0.2 }, film: { vignette: 0.3, korn: 0.3 } }],
     stimmung: ['Stimmungsvoll', { ao: { staerke: 0.9, radius: 0.5 }, nebel: { dichte: 0.5, boden: 0.3 }, schaerfe: { staerke: 0.6, groesse: 0.8 }, bloom: { bloom: 1.8, farbe: 1.12, kontrast: 1.06 }, film: { vignette: 0.5, korn: 0.35 } }],
     sonne: ['Sonnentag', { weich: { staerke: 1 }, volumen: { dichte: 0.7, licht: 0.8 }, staub: { menge: 0.5, groesse: 1 }, himmel: { wolken: 0.42, tempo: 1, glut: 1 }, gras: {}, fahne: {} }, ['klar', 'mittag']],
@@ -9799,7 +9801,11 @@ const LAB = (() => {
   const sonneDa = () => LI.sun.intensity > 0.3 && (LI.DAY.el || 0) > 2;
   function wetter(m) { if (UMG.w === null) UMG.w = WX.ST.mode; WX.set(m, true); LI.applyDay(); captureEnv(); drawOpts(); FXLAB.messNeu(); zeichne(); }
   function jahr(j) { if (UMG.j === null) UMG.j = WX.ST.jahr; WX.jahr(j); LI.applyDay(); captureEnv(); drawOpts(); FXLAB.messNeu(); zeichne(); }
-  function umgebung(u) { if (u) { wetter(u[0]); uhr(u[1]); } else { if (UMG.j !== null) { WX.jahr(UMG.j); UMG.j = null; } if (UMG.w !== null) { WX.set(UMG.w, true); UMG.w = null; } if (UMG.l !== null) { LI.setDayMode(UMG.l); if (UMG.l !== 'cycle') LI.DAY.hour = LI.DAY.target; UMG.l = null; } LI.applyDay(); captureEnv(); drawOpts(); } }
+  function umgebung(u) { if (u) {   // [Wetter, Uhrzeit, Jahreszeit], Unbekanntes und Fehlendes bleibt, wie es ist. Der Himmel wird nur einmal neu aufgenommen
+      if (WX.JN[u[2]]) { if (UMG.j === null) UMG.j = WX.ST.jahr; WX.jahr(u[2]); } if (WX.N[u[0]]) { if (UMG.w === null) UMG.w = WX.ST.mode; WX.set(u[0], true); }
+      if (LI.DAY.names[u[1]]) { if (UMG.l === null) UMG.l = LI.DAY.mode; LI.setDayMode(u[1]); if (u[1] !== 'cycle') LI.DAY.hour = LI.DAY.target; }
+      LI.applyDay(); captureEnv(); drawOpts(); FXLAB.messNeu(); zeichne();
+    } else { if (UMG.j !== null) { WX.jahr(UMG.j); UMG.j = null; } if (UMG.w !== null) { WX.set(UMG.w, true); UMG.w = null; } if (UMG.l !== null) { LI.setDayMode(UMG.l); if (UMG.l !== 'cycle') LI.DAY.hour = LI.DAY.target; UMG.l = null; } LI.applyDay(); captureEnv(); drawOpts(); } }
   function geh(k) { const o = ORTE[k].slice();
     if (k === 'licht') { const d = LI.skyU.uSun.value, s = (LI.DAY.el || 0) > 0 ? d : LI.skyU.uMoon.value, a = Math.atan2(s.z, s.x), h = Math.asin(s.y), e = clamp(2.5 / Math.tan(Math.max(h, 0.05)), 4.5, 10), q = h > 0.35 ? 2.7 : 0; o[1] = 8.3 - Math.cos(a) * e - Math.sin(a) * q; o[2] = 88.3 - Math.sin(a) * e + Math.cos(a) * q; o[4] = a; o[5] = clamp(h * 0.85, 0.05, 0.9); }
     wo = o[0]; P.x = o[1]; P.z = o[2]; P.f = o[3]; P.y = P.base = o[3] * FH; P.yaw = o[4]; P.pitch = o[5]; P.fl = null; P.vx = P.vz = 0; P.vy = 0; P.air = false; P.jump = 0; P.wet = false; FXLAB.messNeu(); }
@@ -9809,9 +9815,9 @@ const LAB = (() => {
   function zeichne() {
     if (el.hidden) return; const oben = inh.scrollTop; inh.innerHTML = '';
     const nach = fn => () => { fn(); merke(); zeichne(); }, V = FXLAB.VOREIN;
-    const vr = Object.keys(V).map(k => knopf(k === 'aus' ? 'Alles aus' : V[k][0], nach(() => { FXLAB.lade(V[k][1]); if (k === 'aus') umgebung(null); else if (V[k][2]) umgebung(V[k][2]); })));
-    let alt = null; try { alt = JSON.parse(store.get('labor')); } catch (x) { /* nichts gespeichert */ } if (alt && Object.keys(alt).length && !FXLAB.aktiv()) vr.push(knopf('Letzte Auswahl', nach(() => FXLAB.lade(alt))));
-    inh.appendChild(reihe('Vorgabe', vr));
+    const vr = Object.keys(V).map(k => knopf(k === 'aus' ? 'Alles aus' : V[k][0], nach(() => EIG.waehle('v:' + k))));
+    let alt = null; try { alt = JSON.parse(store.get('labor')); } catch (x) { /* nichts gespeichert */ } if (alt && Object.keys(alt).length && !FXLAB.aktiv()) vr.push(knopf('Letzte Auswahl', nach(() => { EIG.vergiss(); FXLAB.lade(alt); })));
+    inh.appendChild(reihe('Vorgabe', vr)); inh.appendChild(EIG.zeichne());
     inh.appendChild(reihe('Ort', Object.keys(ORTE).map(k => knopf(ORTE[k][0], () => geh(k)))));
     inh.appendChild(reihe('Uhrzeit', Object.keys(LI.DAY.names).map(k => { const b = knopf(LI.DAY.names[k], () => uhr(k)); b.setAttribute('aria-pressed', LI.DAY.mode === k); return b; })));
     inh.appendChild(reihe('Jahreszeit', Object.keys(WX.JN).map(k => { const b = knopf(WX.JN[k], () => jahr(k)); b.setAttribute('aria-pressed', WX.ST.jahr === k); return b; })));
@@ -9825,7 +9831,7 @@ const LAB = (() => {
         const p = e.params[q];
         if (Array.isArray(p)) {
           const l = mk('label', 'lz'), r = mk('input'), o = mk('output', '', zahl(e.wert[q], p)); r.type = 'range'; r.min = p[0]; r.max = p[1]; r.step = p[1] - p[0] > 50 ? 1 : 0.01; r.value = e.wert[q]; r.dataset.p = e.id + '.' + q;
-          r.addEventListener('input', () => { FXLAB.setze(e.id, q, r.value); o.textContent = zahl(e.wert[q], p); }); r.addEventListener('change', () => { merke(); FXLAB.messNeu(); r.blur(); }); l.appendChild(mk('span', '', p[3])); l.appendChild(r); l.appendChild(o); c.appendChild(l);
+          r.addEventListener('input', () => { FXLAB.setze(e.id, q, r.value); o.textContent = zahl(e.wert[q], p); }); r.addEventListener('change', () => { merke(); EIG.zeichne(); FXLAB.messNeu(); r.blur(); }); l.appendChild(mk('span', '', p[3])); l.appendChild(r); l.appendChild(o); c.appendChild(l);
         } else { const g = reihe(p.name, p.wahl.map(v => { const b = knopf(v[1], nach(() => FXLAB.setze(e.id, q, v[0]))); b.setAttribute('aria-pressed', e.wert[q] === v[0]); return b; })); g.classList.add('eng'); c.appendChild(g); }
       });
       if (e.on && e.knopf) c.appendChild(knopf(e.knopf[0], e.knopf[1], 'lb lk1'));
@@ -9833,6 +9839,106 @@ const LAB = (() => {
     }); });
     inh.scrollTop = oben; $('labVor').disabled = !FXLAB.aktiv(); $('labName').textContent = 'Labor' + (FXLAB.aktiv() ? ' (' + FXLAB.E.filter(e => e.on).length + ')' : '');
   }
+
+  /* Eigene Einstellungen: unter einem Namen im Browser merken (store „labeigen“), als Textdatei sichern und wieder öffnen, beim Start laden (store „labstart“).
+     Ein Eintrag ist { n: Name, fx: { Effekt: { Regler: Wert } }, u: [Wetter, Uhrzeit, Jahreszeit] }. Ein Schlüssel ist 'v:' + Vorgabe oder 'e:' + Name.
+     Die Textdatei benutzt die sichtbaren Namen, derselbe Leser versteht deshalb auch den Text von „Einstellungen kopieren“. */
+  const EIG = (() => {
+    const box = mk('div', 'lr'); let wahl = '', bild = '', maske = '', meld = '', entwurf = '', sicher = false, einmal = false;
+    const sauber = t => String(t || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28).trim();
+    const jetzt = () => [WX.ST.mode, LI.DAY.mode, WX.ST.jahr], abdruck = () => JSON.stringify([FXLAB.stand(), jetzt()]);
+    function pruefe(p) {   // nur Bekanntes übernehmen, egal was in Datei oder Speicher steht
+      if (!p || typeof p !== 'object' || !p.fx || typeof p.fx !== 'object') return null; const n = sauber(p.n), fx = {}, u = Array.isArray(p.u) ? p.u.slice(0, 3).map(String) : [];
+      FXLAB.E.forEach(e => { const q = Object.prototype.hasOwnProperty.call(p.fx, e.id) ? p.fx[e.id] : null; if (!q || typeof q !== 'object') return; fx[e.id] = {}; for (const k in e.params) if (typeof q[k] === 'number' ? Number.isFinite(q[k]) : typeof q[k] === 'string') fx[e.id][k] = q[k]; });
+      return n && Object.keys(fx).length ? { n, fx, u } : null;
+    }
+    const liste = () => { const l = load('labeigen', []); return Array.isArray(l) ? l.map(pruefe).filter(Boolean) : []; };
+    const schreibe = l => { save('labeigen', l); return JSON.stringify(load('labeigen', null)) === JSON.stringify(l); };   // false: Dieser Browser merkt sich nichts
+    const finde = k => { const id = String(k || '').slice(2); if (/^v:/.test(k)) { const v = FXLAB.VOREIN; return id !== 'aus' && Object.prototype.hasOwnProperty.call(v, id) ? { n: v[id][0], fx: v[id][1], u: v[id][2] } : null; } return /^e:/.test(k) ? liste().find(p => p.n === id) || null : null; };
+    function vergiss() { wahl = bild = ''; sicher = false; meld = ''; }
+    function waehle(k) { vergiss(); if (k === 'v:aus') { FXLAB.lade({}); umgebung(null); return true; } const p = finde(k); if (!p) return false; FXLAB.lade(p.fx); if (p.u) umgebung(p.u); wahl = k; bild = abdruck(); return true; }
+    const offen = () => abdruck() !== bild;   // seit dem Laden etwas verstellt?
+    function sichere(name) {
+      const n = sauber(name); if (!n) { meld = 'Bitte gib einen Namen ein.'; return zeichne2(); }
+      const l = liste(), p = { n, fx: FXLAB.stand(), u: jetzt() }, i = l.findIndex(q => q.n === n); if (i < 0 && l.length >= 40) { meld = 'Mehr als 40 Einstellungen passen nicht. Lösche zuerst eine.'; return zeichne2(); }
+      if (i < 0) l.push(p); else l[i] = p; const ok = schreibe(l); maske = entwurf = ''; sicher = false; if (ok) { wahl = 'e:' + n; bild = abdruck(); }
+      meld = ok ? '„' + n + '“ ist gespeichert.' : 'Dieser Browser merkt sich hier nichts. Sichere die Einstellung als Datei.'; merke(); zeichne2();
+    }
+    function loesche() { const n = wahl.slice(2); if (!sicher) { sicher = true; return zeichne2(); } schreibe(liste().filter(p => p.n !== n)); if (store.get('labstart') === wahl) store.del('labstart'); vergiss(); meld = '„' + n + '“ ist gelöscht.'; zeichne2(); }
+    const wort = v => String(Math.round(v * 1000) / 1000).replace('.', ',');
+    function text(p) {
+      const z = ['Flurfunk Labor-Einstellung', 'Name: ' + p.n]; if (LI.DAY.names[p.u[1]]) z.push('Uhrzeit: ' + LI.DAY.names[p.u[1]]); if (WX.JN[p.u[2]]) z.push('Jahreszeit: ' + WX.JN[p.u[2]]); if (WX.N[p.u[0]]) z.push('Wetter: ' + WX.N[p.u[0]]); z.push('Effekte:');
+      FXLAB.E.forEach(e => { const q = p.fx[e.id]; if (q) z.push('- ' + e.name + ': ' + Object.keys(e.params).filter(k => q[k] !== undefined).map(k => { const a = e.params[k]; return Array.isArray(a) ? a[3] + ' ' + wort(q[k]) + (a[4] ? ' ' + a[4] : '') : a.name + ' ' + (a.wahl.find(v => v[0] === q[k]) || a.wahl[0])[1]; }).join(', ')); });
+      return z.join('\r\n') + '\r\n';
+    }
+    function lies(t, name) {   // Gegenstück zu text() und bericht(). Unbekannte Zeilen werden gezählt und übersprungen
+      const p = { n: name, fx: {}, u: [] }; let fremd = 0; const nach = (o, w) => Object.keys(o).find(k => o[k].toLowerCase() === w.trim().toLowerCase());
+      String(t).slice(0, 20000).split(/\r\n|\r|\n/).forEach(z => { let m;
+        if ((m = /^\s*Name:\s*(.+)$/i.exec(z))) p.n = m[1];
+        else if ((m = /^\s*Uhrzeit:\s*(.+)$/i.exec(z))) p.u[1] = nach(LI.DAY.names, m[1]);
+        else if ((m = /^\s*Jahreszeit:\s*(.+)$/i.exec(z))) p.u[2] = nach(WX.JN, m[1]);
+        else if ((m = /^\s*Wetter:\s*(.+)$/i.exec(z))) p.u[0] = nach(WX.N, m[1]);
+        else if (/^\s*Ort:/i.test(z)) {   // Kopfzeile aus „Einstellungen kopieren“: Uhrzeit auf die nächste feste Tageszeit legen
+          if ((m = /Uhrzeit im Spiel (\d+):(\d+)/.exec(z))) { const h = +m[1] + m[2] / 60, d = k => { const a = Math.abs(LI.DAY.presets[k] - h) % 24; return Math.min(a, 24 - a); }; p.u[1] = Object.keys(LI.DAY.presets).sort((a, b) => d(a) - d(b))[0]; }
+          if ((m = /Jahreszeit ([^,]+)/.exec(z))) p.u[2] = nach(WX.JN, m[1]); if ((m = /Wetter ([^,]+)/.exec(z))) p.u[0] = nach(WX.N, m[1]);
+        } else if ((m = /^\s*[-–•*]\s*([^:]+?)\s*(?::\s*(.*))?$/.exec(z))) {
+          const e = FXLAB.E.find(q => q.name.toLowerCase() === m[1].toLowerCase()); if (!e) { fremd++; return; } const q = p.fx[e.id] = {};
+          (m[2] || '').split(/,\s+/).forEach(w => { w = w.trim(); let best = '', bl = 0; for (const k in e.params) { const a = e.params[k], b = Array.isArray(a) ? a[3] : a.name; if (b.length > bl && w.toLowerCase().startsWith(b.toLowerCase() + ' ')) { best = k; bl = b.length; } }
+            if (!best) return; const a = e.params[best], r = w.slice(bl).trim(); if (Array.isArray(a)) { const n = /^-?\d+(?:[.,]\d+)?/.exec(r); if (n) q[best] = +n[0].replace(',', '.'); else if (a[5] && r === a[5]) q[best] = a[0]; } else { const c = a.wahl.find(v => v[1].toLowerCase() === r.toLowerCase()); if (c) q[best] = c[0]; } });
+        } });
+      p.u = [0, 1, 2].map(i => p.u[i] || ''); return { p: pruefe(p), fremd };
+    }
+    function uebernimm(t, name) {
+      const r = lies(t, sauber(name) || 'Eingefügt'); if (!r.p) { meld = 'Darin stehen keine Labor-Einstellungen.'; return zeichne2(); }
+      const l = liste(), gleich = q => JSON.stringify([q.fx, q.u]) === JSON.stringify([r.p.fx, r.p.u]), n0 = r.p.n; let i = 1; while (l.some(q => q.n === r.p.n && !gleich(q))) { i++; r.p.n = n0.slice(0, 28 - String(i).length - 1).trim() + ' ' + i; }
+      let ok = true; if (!l.some(q => q.n === r.p.n)) { if (l.length < 40) { l.push(r.p); ok = schreibe(l); } else ok = false; }
+      maske = entwurf = ''; vergiss(); FXLAB.lade(r.p.fx); umgebung(r.p.u); if (ok) { wahl = 'e:' + r.p.n; bild = abdruck(); }
+      meld = '„' + r.p.n + '“ ist geladen' + (ok ? ' und gespeichert.' : '. Speichern hat nicht geklappt.') + (r.fremd ? ' Unbekannte Effekte übersprungen: ' + r.fremd + '.' : ''); merke(); zeichne2();
+    }
+    function datei() {
+      const n = wahl ? wahl[0] === 'e' ? wahl.slice(2) : finde(wahl).n : 'Meine Einstellung', t = text({ n, fx: FXLAB.stand(), u: jetzt() }), a = document.createElement('a'); let rahmen = false; try { rahmen = window.self !== window.top; } catch (x) { rahmen = true; }
+      const f = 'flurfunk-' + (n.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'labor') + '.txt';
+      try { const u = URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' })); a.href = u; a.download = f; a.hidden = true; el.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); } catch (x) { rahmen = true; }
+      meld = rahmen ? 'Falls hier keine Datei ankommt: Kopiere diesen Text und bewahre ihn auf.' : 'Gesichert als ' + f + ' (im Ordner Downloads).'; maske = rahmen ? 'text' : ''; entwurf = rahmen ? t : ''; zeichne2();
+    }
+    const an = k => { store.set('labstart', k); meld = store.get('labstart') === k ? '' : 'Dieser Browser merkt sich hier nichts.'; zeichne2(); };
+    function zeichne2() { LAB.zeichne(); }
+    function baue() {
+      box.innerHTML = ''; const l = liste(), aktiv = FXLAB.aktiv(), g = mk('div', 'lg'); if (!aktiv && wahl) { wahl = bild = ''; sicher = false; }
+      const p = wahl ? finde(wahl) : null, neu = !!p && offen(), st = store.get('labstart'), sp = st ? finde(st) : null, taste = (x, fn, aus, id) => { const b = knopf(x, fn); b.disabled = !!aus; if (id) b.id = id; return b; };
+      box.appendChild(mk('span', 'lt', 'Eigene Einstellungen'));
+      l.forEach(q => { const b = knopf(q.n, () => { waehle('e:' + q.n); merke(); zeichne2(); }); b.setAttribute('aria-pressed', wahl === 'e:' + q.n); b.dataset.eigen = q.n; g.appendChild(b); });
+      g.appendChild(taste('Speichern …', () => { maske = maske === 'name' ? '' : 'name'; meld = ''; entwurf = wahl[0] === 'e' ? wahl.slice(2) : ''; zeichne2(); if (maske) box.querySelector('input').focus(); }, !aktiv, 'labSichern'));
+      g.appendChild(taste('Als Datei', datei, !aktiv, 'labDatei')); g.appendChild(taste('Öffnen …', () => { maske = maske === 'laden' ? '' : 'laden'; meld = entwurf = ''; zeichne2(); }, false, 'labOeffnen')); box.appendChild(g);
+      if (maske === 'name' && aktiv) {
+        const d = mk('div', 'lh'), i = mk('input', 'lf'), los = () => sichere(i.value); i.type = 'text'; i.maxLength = 28; i.placeholder = 'Name'; i.value = entwurf; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Name der Einstellung'); i.enterKeyHint = 'done';
+        i.addEventListener('input', () => { entwurf = i.value; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); los(); } else if (e.key === 'Escape') { maske = ''; zeichne2(); } }); d.appendChild(i); d.appendChild(knopf('Speichern', los)); box.appendChild(d);
+      } else if (maske === 'laden' || maske === 'text') {
+        const d = mk('div', 'lr'), t = mk('textarea', 'lf'); t.rows = 4; t.value = entwurf; t.spellcheck = false; t.setAttribute('aria-label', 'Einstellungen als Text');
+        if (maske === 'laden') {
+          const i = mk('input'); i.type = 'file'; i.accept = '.txt,text/plain'; i.hidden = true; i.addEventListener('change', () => { const q = i.files[0]; if (!q) return; if (q.size > 60000) { meld = 'Diese Datei ist keine Labor-Einstellung.'; return zeichne2(); } const r = new FileReader(); r.onload = () => uebernimm(r.result, q.name.replace(/\.[^.]*$/, '')); r.onerror = () => { meld = 'Die Datei ließ sich nicht lesen.'; zeichne2(); }; r.readAsText(q); });
+          const k = mk('div', 'lg'); k.appendChild(knopf('Datei wählen', () => i.click())); k.appendChild(knopf('Text übernehmen', () => uebernimm(t.value))); t.placeholder = 'Oder hier den Text aus der Datei oder aus „Einstellungen kopieren“ einfügen'; t.addEventListener('input', () => { entwurf = t.value; }); d.appendChild(i); d.appendChild(t); d.appendChild(k);
+        } else { t.readOnly = true; d.appendChild(t); d.appendChild(knopf('Text markieren', () => { t.focus(); t.select(); try { document.execCommand('copy'); } catch (x) { /* dann von Hand */ } })); }
+        box.appendChild(d);
+      }
+      if (p) {
+        const d = mk('div', 'lh'), k = mk('div', 'lg'), b = taste(st === wahl ? 'Beim Start laden ✓' : 'Beim Start laden', () => { if (st === wahl) { store.del('labstart'); zeichne2(); } else an(wahl); }, neu && st !== wahl, 'labStart'); b.setAttribute('aria-pressed', st === wahl);
+        d.classList.add('lv'); d.appendChild(mk('span', '', '„' + p.n + '“' + (neu ? ' (verändert, noch nicht gespeichert)' : ''))); k.appendChild(b);
+        if (wahl[0] === 'e') { k.appendChild(taste('Überschreiben', () => sichere(wahl.slice(2)), !neu, 'labUeber')); k.appendChild(taste(sicher ? 'Wirklich löschen?' : 'Löschen', loesche, false, 'labLoesch')); } d.appendChild(k); box.appendChild(d);
+      }
+      if (sp && st !== wahl) { const d = mk('div', 'lh'); d.appendChild(mk('span', '', 'Beim Start wird „' + sp.n + '“ geladen.')); d.appendChild(knopf('Nicht mehr', () => { store.del('labstart'); zeichne2(); })); box.appendChild(d); }
+      if (meld) { const m = mk('div', 'lt', meld); m.setAttribute('role', 'status'); box.appendChild(m); }
+      return box;
+    }
+    // Erster Spielstart nach dem Laden der Seite. Stürzt das Gerät dabei ab, bleibt „labprobe“ stehen, und der nächste Start lässt die Vorgabe einmal aus
+    function start() {
+      if (einmal) return; einmal = true; const k = store.get('labstart'); if (!k || FXLAB.aktiv()) return; const p = finde(k); if (!p) return store.del('labstart');
+      if (store.get('labprobe')) { store.del('labprobe'); toast('Ohne Labor gestartet', '„' + p.n + '“ hat beim letzten Mal nicht zu Ende geladen', 4200); return; }
+      store.set('labprobe', '1'); try { waehle(k); } catch (x) { console.warn('Grafik-Labor: Startvorgabe', x && x.message || x); vergiss(); try { FXLAB.lade({}); } catch (y) { /* egal */ } } let n = 0; const t0 = performance.now(), fertig = () => { if (++n < 10 || performance.now() - t0 < 3000) requestAnimationFrame(fertig); else store.del('labprobe'); }; requestAnimationFrame(fertig);
+      document.body.classList.add('labda');   // Handy: Knopf LABOR gleich zeigen
+    }
+    return { zeichne: baue, waehle, vergiss, start, text, lies, liste, uebernimm, finde };
+  })();
   function merke() { const s = FXLAB.stand(); if (Object.keys(s).length) store.set('labor', JSON.stringify(s)); }
   function bericht() {
     const g = renderer.getContext(); let chip = ''; try { const d = g.getExtension('WEBGL_debug_renderer_info'); chip = d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); } catch (x) { /* egal */ }
@@ -9856,7 +9962,7 @@ const LAB = (() => {
   $('labZu').addEventListener('click', zu); $('labKlein').addEventListener('click', () => klein(!el.classList.contains('klein'))); $('labKopie').addEventListener('click', kopiere);
   { const v = $('labVor'), on = e => { if (e.type === 'keydown' && !/^(Space|Enter)$/.test(e.code)) return; e.preventDefault(); if (e.pointerId !== undefined) try { v.setPointerCapture(e.pointerId); } catch (x) { /* egal */ } v.classList.add('on'); FXLAB.setVorher(true); }, off = () => { v.classList.remove('on'); FXLAB.setVorher(false); };
     v.addEventListener('pointerdown', on); v.addEventListener('keydown', on); ['pointerup', 'pointercancel', 'lostpointercapture', 'keyup', 'blur'].forEach(t => v.addEventListener(t, off)); v.addEventListener('contextmenu', e => e.preventDefault()); }
-  return { auf, zu, zeichne, geh, uhr, wetter, jahr, umgebung, bericht, ORTE, klein, GR };
+  return { auf, zu, zeichne, geh, uhr, wetter, jahr, umgebung, bericht, ORTE, klein, GR, EIG };
 })();
 
 /* ---------- Automatische Grafikanpassung ---------- */
